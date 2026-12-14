@@ -820,7 +820,7 @@
 
     @keyframes rise {
       from {
-        transform: translateY(-80%);
+        transform: translateY(var(--travel,-80%));
       }
       to {
         transform: translateY(0);
@@ -941,35 +941,49 @@
     #info { background: #291a12a8; padding: 9px 20px; border-radius: 22px; }
     #hint, #pace { background: #291a12a8; border-radius: 10px; padding: 5px 10px; }
     @media(max-width:760px) { #info { padding: 5px 8px; max-width: 70vw; } #title { overflow: hidden; text-overflow: ellipsis; } }
-    #stick {
+    .thumbpad {
       position: fixed;
-      left: max(18px, env(safe-area-inset-left));
-      bottom: max(158px, calc(19vh + env(safe-area-inset-bottom)));
-      width: clamp(108px, 29vw, 138px);
+      z-index: 8;
+      pointer-events: none;
       aspect-ratio: 1;
-      border-radius: 50%;
+      transform: translate(-50%,-50%);
       border: 1px solid #fff9;
-      background: radial-gradient(circle, #251e1710, #251e1733);
-      box-shadow: inset 0 0 12px #20160f20, 0 1px 5px #20160f25;
-      pointer-events: auto;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-tap-highlight-color: transparent;
+      border-radius: 50%;
+      background: radial-gradient(circle,#261d1310,#261d1335);
+      box-shadow: inset 0 0 12px #20160f20,0 1px 6px #20160f33;
     }
-    #knob {
+    .thumbpad span {
       position: absolute;
       inset: 33%;
-      border: 1px solid #fffc;
-      background: #fff7e86b;
       border-radius: 50%;
-      box-shadow: 0 2px 7px #130e0a44;
-      pointer-events: none;
+      border: 1px solid #fffd;
+      background: #fff6de63;
+      box-shadow: 0 2px 6px #24160440;
     }
+    #lookKnob:after {
+      content: "";
+      position: absolute;
+      inset: 39%;
+      border-radius: 50%;
+      background: #fff9e7dc;
+    }
+    #tabs button,#map,#skip { touch-action: manipulation }
+    @media (any-pointer: coarse) {
+      #tabs { max-height: min(37vh, 144px); gap: 3px; overscroll-behavior: contain }
+      #tabs button { font-size: 12px; min-width: 44px; min-height: 44px; padding: 4px }
+      #legend { padding: 3px }
+      #map { display:block }
+    }
+    /* A shorter moving strip and no repainted shaft on touch devices. */
+    #cabin.compactRide::before { display:none }
+    #cabin.compactRide #reel { height:300%; --travel:-66.6667% }
+    #cabin.compactRide .deck { height:33.3333%; border-block:7vh solid #211f1c }
+    #cabin.compactRide .deck img { width:auto; height:auto; max-height:46vh; object-fit:contain }
+    #cabin.quiet { animation:none; background:#241b16 }
+    #cabin.quiet::before,#cabin.quiet .door,#cabin.quiet .rail,#cabin.quiet #reel { display:none }
+    #cabin.quiet #indicator { top:50%; transform:translate(-50%,-50%) }
+    #skip { bottom:max(6%,calc(12px + env(safe-area-inset-bottom))) }
     #stickToggle[aria-pressed="true"] { color: #291a12; background: #fff5dfd9; }
-    @media (orientation: landscape) and (max-height: 560px) {
-      #stick { width: 108px; bottom: 92px; }
-    }
     @media (max-width: 360px) { header .brand { display: none; } header .row { margin: auto; } }
     @media (min-width: 551px) and (max-width: 690px) { .brand { font-size: 0; gap: 0; } }
     #stage.staticFoyer {
@@ -1007,7 +1021,7 @@
         <svg width="15" height="15" fill="currentColor">
           <path d="M0 0h6v6H0zm9 0h6v6H9zM0 9h6v6H0zm9 0h6v6H9z"/>
         </svg>Index</button>
-      <button class=round id=stickToggle hidden aria-label="Toggle joystick" aria-controls=stick>
+      <button class=round id=stickToggle hidden aria-label="Toggle joysticks" aria-controls="stick lookStick">
         <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none">
           <circle cx="12" cy="12" r="10"/>
           <circle cx="12" cy="12" r="4" fill="currentColor"/>
@@ -1037,11 +1051,12 @@
       <button class=round id=next aria-label=Next>→</button>
     </nav>
     <div id=legend>
-      <canvas id=map width=176 height=176 title="Double-click a room to teleport"></canvas>
+      <canvas id=map width=176 height=176 title="Tap a room or double-click with a mouse"></canvas>
       <div id=tabs></div>
     </div>
-    <div id=stick hidden aria-hidden=true><span id=knob></span></div>
   </footer>
+  <div class=thumbpad id=stick hidden aria-hidden=true><span id=knob></span></div>
+  <div class=thumbpad id=lookStick hidden aria-hidden=true><span id=lookKnob></span></div>
   <section id=index hidden>
     <div class=row>
       <h2>Photograph index</h2>
@@ -1072,9 +1087,9 @@
     <div id=stops></div>
   </dialog>
   <dialog id=guide>
-    <h2>The Still Room</h2>Double-click the floor to move there. The × marks a room under construction. Double-click a map room or floor number to teleport. Use the wall buttons to ride the elevator. Use Floors to jump to any gallery. Walk with WASD or scroll. The red floor line marks the closest viewing distance. Drag sideways to turn and vertically to walk. Select a frame to approach it, then select it again to see the photograph.
+    <h2>The Still Room</h2>Double-click the floor to move there. The × marks a room under construction. Tap a room on the map or double-click it with a mouse. Tap a floor number, use a wall button or choose a gallery under Floors to ride the elevator. Walk with WASD or scroll. The red floor line marks the closest viewing distance. Drag to look around. Press R to level the view. Hold Shift while dragging vertically to walk. Select a frame to approach it, then select it again to see the photograph.
     <p>Use ← and → for a guided tour, Enter to inspect and Escape to return. Open the index for a motion-free visit.</p>
-    <p>Drag the transparent joystick to walk. Push farther to move faster. Swipe elsewhere to turn. Switch the joystick off to walk by dragging vertically.</p>
+    <p>Touch anywhere on the left half to walk and strafe. Touch the right half to look around. Drag farther for more speed. Lift either thumb to release its stick. Turn both off to swipe to look and tap frames to move.</p>
     <button class=pill id=stickSetting>Joystick</button>
     <button class=pill id=preview>Preview elevator</button>
     <button class=pill id=done>Continue</button>
@@ -1548,7 +1563,8 @@ const num = i => String(i).padStart(2, '0')
 const names = ["9","8","7","More Photos","Amber Shadows","Another room","Elsewhere","In Passing","Companions"]
 const numbering = ["IX","VIII","VII","VI","V","IV","III","II","I"]
 const across = 2, deep = 2, roomsPerFloor = across * deep
-const frameSlots = [-1, 0, 4, 2, 6, 8] // End walls and two balanced pairs along the sides.
+// The seventh print goes on the uninterrupted outside wall, opposite the passage.
+const frameSlots = [-1, 0, 4, 2, 6, 8, 'outer']
 const levels = []
 for (let group = names.length - 1; group >= 0; group--) {
   const queue = photos.filter(p => p.group === group)
@@ -1560,7 +1576,7 @@ for (let group = names.length - 1; group >= 0; group--) {
     queue.splice(0, frameSlots.length).forEach((p, k) => {
       p.levelIndex = levels.length - 1;
       p.entry = index;
-      p.slot = frameSlots[k]
+      p.slot = frameSlots[k] === 'outer' ? (index < deep ? 5 : 1) : frameSlots[k]
     })
   }while (queue.length)
 }
@@ -1589,27 +1605,42 @@ function beside(j, s) {
 const here = p => p.levelIndex === floorNo
 let x = 0, z = depth + 2130, a = 0, current = 0, goal = null, F, drag, raf, then = 0, keys = new Set(), fallback = !CSS.supports('transform-style', 'preserve-3d')
 
-// Static architectural bounds. Test against the two view edges in plan view.
-// Extra margin keeps upcoming surfaces ready and avoids toggling at the edge.
+// Test the static plane bounds against the four sides of the camera frustum.
+// Project the actual pitch, including the part behind us when looking straight up.
 const bounds = []
-let viewAngle = NaN, viewX, viewZ, viewF, viewWidth
+const sides = Array.from({length:4},()=>new Float64Array(6))
+let viewPitch = 0, viewAngle = NaN, viewX, viewZ, viewF, viewWidth, viewHeight
+function setSide(out,x,y,z) {
+  out[0]=x; out[1]=y; out[2]=z
+  out[3]=Math.abs(x); out[4]=Math.abs(y); out[5]=Math.abs(z)
+}
 function trimScene(yaw) {
-  if (F === viewF && innerWidth === viewWidth && Math.abs(yaw-viewAngle) < .12 &&
+  if (Math.abs(pitch-viewPitch) < .05 && F === viewF && innerWidth === viewWidth &&
+      innerHeight === viewHeight && Math.abs(yaw-viewAngle) < .08 &&
       Math.abs(x-viewX)+Math.abs(z-viewZ) < 40) return
+  viewPitch = pitch
   viewAngle = yaw
   viewX = x
   viewZ = z
   viewF = F
   viewWidth = innerWidth
-  const half = Math.atan(innerWidth / (2*F)) + .29
-  const lx = Math.cos(yaw-half), lz = Math.sin(yaw-half)
-  const rx = -Math.cos(yaw+half), rz = -Math.sin(yaw+half)
-  const ax = Math.abs(lx), az = Math.abs(lz), bx = Math.abs(rx), bz = Math.abs(rz)
+  viewHeight = innerHeight
+  const sy = Math.sin(yaw), cy = Math.cos(yaw)
+  const sp = Math.sin(pitch), cp = Math.cos(pitch)
+  const wide = innerWidth/(2*F)+.18, high = innerHeight/(2*F)+.18
+  setSide(sides[0], sy*cp*wide+cy, -sp*wide, -cy*cp*wide+sy)
+  setSide(sides[1], sy*cp*wide-cy, -sp*wide, -cy*cp*wide-sy)
+  setSide(sides[2], sy*(cp*high+sp), -sp*high+cp, -cy*(cp*high+sp))
+  setSide(sides[3], sy*(cp*high-sp), -sp*high-cp, -cy*(cp*high-sp))
   for (const b of bounds) {
-    const dx = b.x - x, dz = b.z - z
+    const dx = b.x-x, dy = b.y+bob, dz = b.z-z
     const pad = compactScreen ? (b.hidden ? 60 : 130) : b.hidden ? 160 : 520
-    const outside = (compactScreen && z>depth+300 && b.x-b.w>1300) || (compactScreen && b.nx*dx+b.nz*dz>50) || lx*dx + lz*dz + ax*b.w + az*b.d < -pad ||
-                    rx*dx + rz*dz + bx*b.w + bz*b.d < -pad
+    let outside = compactScreen && ((z>depth+300 && b.x-b.w>1300) || b.nx*dx+b.nz*dz>50)
+    for (let i=0; !outside && i<4; i++) {
+      const n = sides[i]
+      const far = n[0]*dx+n[1]*dy+n[2]*dz + n[3]*b.w + n[4]*b.h + n[5]*b.d
+      if (far < -pad) { outside = true; break }
+    }
     if (outside !== b.hidden) {
       b.hidden = outside
       if (compactScreen) b.node.style.display = outside ? 'none' : ''
@@ -1636,7 +1667,7 @@ function plane(cls, w, h, X, Y, Z, r) {
     el.style.transform+=' scale(4)'
   }
   const normal = r.startsWith('rotateX') ? null : (parseFloat(r.slice(8))||0)*Math.PI/180
-  bounds.push({node:el, nx:normal===null?0:Math.sin(normal),nz:normal===null?0:Math.cos(normal), x:X+offset, z:Z, hidden:false,
+  bounds.push({node:el, nx:normal===null?0:Math.sin(normal),nz:normal===null?0:Math.cos(normal), y:Y, h:r.startsWith('rotateX') ? 0 : h/2, x:X+offset, z:Z, hidden:false,
     w:sideways ? 0 : w/2, d:sideways ? w/2 : r.startsWith('rotateX') ? h/2 : 0})
   world.append(el);
   return el
@@ -1665,25 +1696,35 @@ function makeFloor(j, m) {
 }
 let forward = 0, strafe = 0, phase = 0, bob = 0
 
-// Independent pointer IDs let the left thumb walk while the right turns.
-const stick = $('stick'), knob = $('knob'), toggle = $('stickToggle')
-const touchDevice = matchMedia('(any-pointer: coarse)').matches ||
-  (navigator.maxTouchPoints > 0 && innerWidth <= 1100)
+// Each thumb owns its starting half until it lifts, even across the midline.
+const toggle = $('stickToggle')
+const touchDevice = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0
 const stickKey = 'still-room.joystick.v1'
-let stickOn = touchDevice, stickId = null, stickX = 0, stickY = 0, originX, originY, radius
-const walking = () => keys.size || stickX !== 0 || stickY !== 0
+const maxPitch = 88 * Math.PI / 180
+let stickOn = touchDevice, pitch = 0
+function pad(base, handle) {
+  return {base:$(base), handle:$(handle), id:null, x:0, y:0, pushed:false}
+}
+const movePad = pad('stick','knob'), lookPad = pad('lookStick','lookKnob')
+const walking = () => keys.size || movePad.x !== 0 || movePad.y !== 0
+const looking = () => lookPad.x !== 0 || lookPad.y !== 0
+function releasePad(p) {
+  p.id = null
+  p.x = p.y = 0
+  p.pushed = false
+  p.base.hidden = true
+  p.handle.style.transform = ''
+}
 function releaseStick() {
-  stickId = null
-  stickX = stickY = 0
-  knob.style.transform = ''
+  releasePad(movePad)
+  releasePad(lookPad)
 }
 function updateStick() {
   releaseStick()
-  stick.hidden = !stickOn
   toggle.hidden = !touchDevice && !stickOn
   toggle.setAttribute?.('aria-pressed', String(stickOn))
-  toggle.title = stickOn ? 'Turn joystick off' : 'Turn joystick on'
-  $('stickSetting').textContent = stickOn ? 'Joystick: on' : 'Joystick: off'
+  toggle.title = stickOn ? 'Turn joysticks off' : 'Turn joysticks on'
+  $('stickSetting').textContent = stickOn ? 'Joysticks on' : 'Joysticks off'
   $('hint').hidden = stickOn
 }
 try {
@@ -1693,40 +1734,50 @@ try {
 updateStick()
 toggle.onclick = $('stickSetting').onclick = () => {
   stopMotion()
+  pitch = 0
   stickOn = !stickOn
   updateStick()
   try { localStorage.setItem(stickKey, stickOn ? 'on' : 'off') } catch {}
   schedule()
 }
-function steer(e) {
-  if (stickId !== e.pointerId) return
-  const dx = e.clientX - originX, dy = e.clientY - originY
-  const length = Math.hypot(dx, dy)
-  const scale = Math.min(1, radius / Math.max(1, length))
-  knob.style.transform = 'translate3d(' + dx*scale + 'px,' + dy*scale + 'px,0)'
-  const strength = clamp((length / radius - .1) / .9, 0, 1) / Math.max(length, 1)
-  stickX = dx * strength
-  stickY = -dy * strength
-  schedule()
+function thumb(id) {
+  return movePad.id === id ? movePad : lookPad.id === id ? lookPad : null
 }
-stick.onpointerdown = e => {
-  if (!stickOn || stickId !== null || e.button !== 0) return
-  e.preventDefault()
-  const bounds = stick.getBoundingClientRect()
-  originX = bounds.left + bounds.width / 2
-  originY = bounds.top + bounds.height / 2
-  radius = bounds.width * .33
-  stickId = e.pointerId
-  stick.setPointerCapture(stickId)
+function startPad(e) {
+  const p = e.clientX < innerWidth/2 ? movePad : lookPad
+  if (p.id !== null || e.button !== 0) return
+  p.id = e.pointerId
+  p.cx = e.clientX
+  p.cy = e.clientY
+  p.radius = clamp(Math.min(innerWidth,innerHeight)*.10,32,50)
+  Object.assign(p.base.style,{
+    left:p.cx+'px', top:p.cy+'px', width:p.radius*3+'px'
+  })
+  p.base.hidden = false
+  moved = movePad.pushed || lookPad.pushed
   goal = null
-  steer(e)
+  // Capture on the actual tapped element so taps on frames and lift calls survive.
+  e.target?.setPointerCapture?.(e.pointerId)
 }
-stick.onpointermove = steer
-stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = e => {
-  if (e.pointerId !== stickId) return
-  releaseStick()
+function moveThumb(p,e) {
+  const dx = e.clientX-p.cx, dy = e.clientY-p.cy
+  const distance = Math.hypot(dx,dy)
+  const scale = Math.min(1,p.radius/Math.max(distance,1))
+  p.handle.style.transform = 'translate3d('+dx*scale+'px,'+dy*scale+'px,0)'
+  const amount = clamp((distance-6)/(p.radius-6),0,1)
+  if (amount) moved = p.pushed = true
+  const gain = amount*(.45+.55*amount)/Math.max(distance,1)
+  p.x = dx*gain
+  p.y = -dy*gain
   schedule()
 }
+function endThumb(e) {
+  const p = thumb(e.pointerId)
+  if (!p) return
+  releasePad(p)
+  schedule()
+}
+stage.onlostpointercapture = endThumb
 document.addEventListener?.('visibilitychange', () => {
   if (document.hidden) { stopMotion(); drag = null }
 })
@@ -1902,7 +1953,7 @@ function room() {
   photos.forEach((p, i) => {
     if (!here(p)) return
     const j = p.room, end = p.slot === -1 || p.slot === 8, left = p.slot >= 4, s = left ? - 1: 1
-    const local = p.slot % 4 < 2 ? 600 : 2400
+    const local = 600 + (p.slot % 4)*900
     let wall, t, span
     if (p.slot === 8) {
       wall = rear[j]
@@ -1923,7 +1974,7 @@ function room() {
       const part = side[j][ + left].find(v => local >= v.lo && local < v.hi)
       wall = part.wall;
       t = left ? part.hi - local: local - part.lo;
-      span = 960
+      span = 900
       p.x = center(j) + s * (W / 2 - (col(j)+s >= 0 && col(j)+s < across ? 38 : 0));
       p.z = base(j) + local;
       p.a = s * Math.PI / 2
@@ -1995,6 +2046,7 @@ const lean = compactScreen || navigator.connection?.saveData || navigator.device
 let moved = false, focusId = - 1
 
 function resize() {
+  if (movePad.id !== null || lookPad.id !== null) releaseStick()
   F = Math.min(innerHeight * 1.03, innerWidth * (innerWidth < 760 ? .88: .64))
   stage.style.perspective = F + 'px';
   schedule()
@@ -2029,7 +2081,7 @@ function stream(p, n) {
 let nextUpdate = 0, settleTimer
 let renderedYaw = 0, smoothing = false
 let previousYaw = 0, previousTime = 0, angularSpeed = 0
-let lastCamera = '', lastAction = '', lowBudget = false, slowFrames = 0
+let lastX, lastZ, lastA, lastPitch, lastAction = '', lowBudget = false, slowFrames = 0
 
 // The compositor moves the camera every frame. Content and the map can update less often.
 function draw() {
@@ -2043,7 +2095,7 @@ function draw() {
     else smoothing = false
   } else smoothing = false
   if (!smoothing) renderedYaw = a
-  world.style.transform = 'translateZ(' + F + 'px) rotateY(' + renderedYaw + 'rad) translate3d(' + (-x) + 'px,' + bob + 'px,' + (-z) + 'px)'
+  world.style.transform = 'translateZ(' + F + 'px) rotateX(' + pitch + 'rad) rotateY(' + renderedYaw + 'rad) translate3d(' + (-x) + 'px,' + bob + 'px,' + (-z) + 'px)'
   trimScene(renderedYaw)
   // Smooth angular velocity with a 65 ms time constant.
   const dt = Math.max(1, then - previousTime)
@@ -2051,18 +2103,19 @@ function draw() {
   angularSpeed += (velocity - angularSpeed) * (1 - Math.exp(-dt / 65))
   previousYaw = a
   previousTime = then
-  const camera = [x,z,a].join(',')
-  const moving = smoothing || !!goal || walking() || (camera !== lastCamera && typeof window.setTimeout === "function")
-  lastCamera = camera
-  if (moving && typeof window.setTimeout === 'function') {
+  const changed = x!==lastX || z!==lastZ || a!==lastA || pitch!==lastPitch
+  lastX=x; lastZ=z; lastA=a; lastPitch=pitch
+  const moving = smoothing || !!goal || walking() || looking() || (changed && typeof window.setTimeout==='function')
+  // Continuous movement already queues a frame. Only a final isolated input
+  // needs an idle refresh for high-detail artwork.
+  if (moving && !raf && typeof window.setTimeout==='function') {
     clearTimeout(settleTimer)
     settleTimer = window.setTimeout(() => {
-      if (!goal && !walking()) {
-        lastCamera = camera
+      if (!goal && !walking() && !looking()) {
         angularSpeed = 0
         schedule()
       }
-    }, 140)
+    },140)
   }
   const turning = moving && angularSpeed > .45
   // Avoid image churn during a fast stationary pan. The room is preloaded.
@@ -2161,7 +2214,7 @@ function drawMap() {
   ctx.fill();
   ctx.restore()
 }
-plan.ondblclick = e => {
+function chooseRoom(e) {
   const b = plan.getBoundingClientRect(), k = mapScale()
   const X = ((e.clientX - b.left) * 176 / b.width - 88) / k + (across - 1) * W / 2
   const Z = ((e.clientY - b.top) * 176 / b.height - 7) / k
@@ -2173,6 +2226,15 @@ plan.ondblclick = e => {
   }
 }
 
+plan.ondblclick = chooseRoom
+plan.onclick = e => {
+  if (e.pointerType === 'touch' || touchDevice) chooseRoom(e)
+}
+function selectFloor(n,entry=0) {
+  if (trip) return
+  if (floorNo === n) changeFloor(n,entry)
+  else ride(n,entry)
+}
 function floorTabs() {
   const tabs = $('tabs')
   tabs.replaceChildren()
@@ -2180,14 +2242,10 @@ function floorTabs() {
     const b = document.createElement('button')
     b.textContent = 'F' + (n + 1);
     b.className = n === floorNo ? 'active': ''
-    b.title = 'Double-click to teleport to floor ' + (n + 1)
-    b.ondblclick = () => changeFloor(n)
-    b.onkeydown = e => {
-      if (e.key === 'Enter') {
-        e.stopPropagation();
-        changeFloor(n)
-      }
-    }
+    b.title = n === floorNo ? 'First room on this floor' : 'Ride to floor ' + (n + 1)
+    b.setAttribute?.('aria-label',b.title)
+    if (n === floorNo) b.setAttribute?.('aria-current','true')
+    b.onclick = () => selectFloor(n)
     tabs.append(b)
   })
 }
@@ -2211,27 +2269,26 @@ function finishRide() {
   trip = null;
   cabin.hidden = true;
   cabin.className = ''
+  $('reel').replaceChildren()
   $('directory').focus()
 }
 
 function ride(n, entry, preview = false) {
   if (trip || !levels[n]) return
   entry = Math.min(entry, levels[n].length - 1)
-  if (reduced.matches) {
-    changeFloor(n, entry);
-    return
-  }
+  const quiet = reduced.matches
+  const shortReel = touchDevice || innerWidth<760
   stopMotion();
   goal = null;
   drag = null
   const up = preview || n > floorNo
   $('digits').textContent = num(floorNo + 1)
-  $('destination').textContent = (up ? '↑ ASCENDING': '↓ DESCENDING') + '  /  ' + meta(levels[n].at( - entry - 1))[1]
+  $('destination').textContent = (up ? '↑ ASCENDING': '↓ DESCENDING') + '  /  F' + (n+1) + '  /  ' + meta(levels[n].at( - entry - 1))[1]
   if (preview) $('destination').textContent = 'ELEVATOR PREVIEW'
   const reel = $('reel');
   reel.replaceChildren()
   const works = photos.filter(p => p.levelIndex === n)
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; !quiet && i < (shortReel ? 3 : 5); i++) {
     const deck = document.createElement('div');
     deck.className = 'deck'
     if (works.length) {
@@ -2243,8 +2300,8 @@ function ride(n, entry, preview = false) {
     reel.append(deck)
   }
   cabin.hidden = false;
-  cabin.className = up ? 'ascending': 'descending'
-  trip = {n, entry, preview, mid: setTimeout(land, 4700), done: setTimeout(finishRide, 6800)}
+  cabin.className = quiet ? 'quiet' : (up ? 'ascending' : 'descending') + (shortReel ? ' compactRide' : '')
+  trip = {n, entry, preview, mid: setTimeout(land, quiet ? 350 : 4700), done: setTimeout(finishRide, quiet ? 950 : 6800)}
   $('skip').focus()
 }
 $('skip').onclick = finishRide
@@ -2273,7 +2330,7 @@ function changeFloor(n, entry = 0) {
   floorTabs();
   x = Math.floor(entry / deep) * W;
   z = base(rooms - 1 - entry) + L - 580;
-  a = 0;
+  a = pitch = 0;
   focusId = - 1
   current = Math.max(0, photos.findIndex(p => here(p) && p.entry === entry))
   schedule()
@@ -2296,7 +2353,7 @@ levels.forEach((floor, n) => {
     b.textContent = meta(g)[1] + (floor.filter(v => v === g).length > 1 ? ' · Room ' + (k + 1): '') + '  →'
     b.onclick = () => {
       lift.close();
-      changeFloor(n, k)
+      selectFloor(n, k)
     }
     $('stops').append(b)
   })
@@ -2354,11 +2411,15 @@ function navigate(p, d) {
   schedule()
 }
 stage.ondblclick = e => {
+  if (stickOn && (e.pointerType === 'touch' || e.sourceCapabilities?.firesTouchEvents)) return
   if (e.button !== 0 || e.target.closest('button') || moved || !viewer.hidden || !gallery.hidden) return
   const y = e.clientY - innerHeight / 2
-  if (y <= 0) return
-  const f = (eye + bob) * F / y, s = f * (e.clientX - innerWidth / 2) / F
-  const dx = Math.sin(a) * f + Math.cos(a) * s, dz = - Math.cos(a) * f + Math.sin(a) * s
+  const down = y*Math.cos(pitch) - F*Math.sin(pitch)
+  if (down <= 0) return
+  const distance = (eye+bob)/down
+  const f = distance*(F*Math.cos(pitch)+y*Math.sin(pitch))
+  const s = distance*(e.clientX-innerWidth/2)
+  const dx = Math.sin(renderedYaw)*f + Math.cos(renderedYaw)*s, dz = -Math.cos(renderedYaw)*f + Math.sin(renderedYaw)*s
   const length = Math.hypot(dx, dz)
   let X = x, Z = z
   for (let d = 10; d <= Math.min(length + 10, depth + 2600); d += 10) {
@@ -2402,8 +2463,14 @@ function tick(now) {
     if (!slowFrames) lowBudget = false
   }
   then = now
+  if (looking()) {
+    a = wrap(a + lookPad.x * dt * 2.3)
+    const nextPitch = clamp(pitch + lookPad.y * dt * 1.55, -maxPitch, maxPitch)
+    if (nextPitch !== pitch || lookPad.x) schedule()
+    pitch = nextPitch
+  }
   if (walking() || Math.hypot(forward, strafe) > .5) {
-    const f = keys.has('w') - keys.has('s') + stickY, s = keys.has('d') - keys.has('a') + stickX, speed = 485 * pace / Math.max(1, Math.hypot(f, s))
+    const f = keys.has('w') - keys.has('s') + movePad.y, s = keys.has('d') - keys.has('a') + movePad.x, speed = 485 * pace / Math.max(1, Math.hypot(f, s))
     let k = reduced.matches ? 1: 1 - Math.exp( - dt * (walking() ? 9: 14))
     forward += (speed * f - forward) * k;
     strafe += (speed * s - strafe) * k
@@ -2431,6 +2498,7 @@ function tick(now) {
 let dest = 0, route = []
 
 function enter() {
+  pitch = 0
   stopMotion();
   dest = N - 1
   route = [ {x: 0, z: depth - 700, a: 0}]
@@ -2439,6 +2507,7 @@ function enter() {
 }
 
 function tour(i) {
+  pitch = 0
   stopMotion()
   dest = (i + N) % N
   if (!here(photos[dest]))changeFloor(photos[dest].levelIndex, photos[dest].entry)
@@ -2450,24 +2519,29 @@ function step(delta) {
   if (!viewer.hidden && shortVisit)view(highlights[(highlights.indexOf(current) + delta + highlights.length) % highlights.length]); else if (!viewer.hidden)view(current + delta); else tour((goal ? dest: current) + delta)
 }
 stage.onpointerdown = e => {
+  if (trip || !gallery.hidden || !viewer.hidden) return
+  if (stickOn && e.pointerType === 'touch') return startPad(e)
   if (drag) return
   drag = [e.clientX, e.clientY, e.target, e.pointerId, e.pointerType];
   moved = false;
   goal = null
 }
 window.onpointermove = e => {
+  const p = thumb(e.pointerId)
+  if (p) return moveThumb(p,e)
   if (!drag || e.pointerId !== drag[3]) return
   let dx = e.clientX - drag[0], dy = e.clientY - drag[1]
   if (!moved && Math.hypot(dx, dy) < 4) return
   moved = true;
   smoothing = true
-  a -= dx * .004;
-  // Ignore incidental vertical drift on a horizontal camera drag.
-  if ((stickOn && drag[4] === 'touch') || Math.abs(dy) <= Math.abs(dx) * .45) schedule()
-  else walk(-dy * 2 * pace)
+  a = wrap(a + dx * .004)
+  if (e.shiftKey) walk(-dy * 2 * pace)
+  else pitch = clamp(pitch - dy*.004,-maxPitch,maxPitch)
+  schedule()
   drag[0] = e.clientX; drag[1] = e.clientY
 }
 window.onpointerup = window.onpointercancel = e => {
+  endThumb(e)
   if (drag && drag[3] === e.pointerId) {
     drag = null;
     schedule()
@@ -2651,6 +2725,11 @@ window.onkeydown = e => {
     if (!e.repeat)step(e.key === 'ArrowLeft' ? - 1: 1)
   }
   if (!viewer.hidden) return
+  if (e.key.toLowerCase() === 'r' && !e.repeat) {
+    pitch = 0
+    schedule()
+    return
+  }
   if ('wasd'.includes(e.key.toLowerCase())) {
     keys.add(e.key.toLowerCase());
     schedule()
