@@ -42,16 +42,22 @@
       background: #a79c8b;
     }
 
-    #world {
-      transform-style: preserve-3d;
+    #world, .roomView {
+      position: absolute;
+      inset: 0;
     }
-
-    #world {
-      will-change: transform;
+    #world { isolation: isolate }
+    .roomView {
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .roomSpace {
       position: absolute;
       left: 50%;
       top: 50%;
+      transform-style: preserve-3d;
     }
+    .plane { pointer-events: auto }
 
     /* Keep wall art in the same compositing plane at every distance. */
     .plane {
@@ -1293,6 +1299,44 @@ function beside(j, s) {
 const here = p => p.levelIndex === floorNo
 let x = 0, z = depth + 2130, a = 0, current = 0, goal = null, F, drag, raf, then = 0, keys = new Set(), fallback = !CSS.supports('transform-style', 'preserve-3d')
 
+// One perspective context per room. Overlapping planes from separate rooms
+// never compete in the browser's 3D sort. Transparent doors expose lower layers.
+const layers = []
+let mount
+function clearRooms() {
+  layers.length = 0
+  mount = null
+  world.replaceChildren()
+}
+function beginRoom(c, r) {
+  const viewport = document.createElement('div')
+  viewport.className = 'roomView'
+  mount = document.createElement('div')
+  mount.className = 'roomSpace'
+  viewport.append(mount)
+  world.append(viewport)
+  layers.push({c, r, viewport, space:mount})
+}
+function projectRooms(yaw) {
+  const c = Math.round(x / W)
+  const r = Math.max(-1, Math.floor((depth - z) / L))
+  const camera = 'translateZ(' + F + 'px) rotateX(' + pitch + 'rad) rotateY(' + yaw +
+    'rad) translate3d(' + (-x) + 'px,' + bob + 'px,' + (-z) + 'px)'
+  for (const layer of layers) {
+    // A sightline from the viewer crosses one grid boundary per step.
+    const rank = 20 - Math.abs(c-layer.c) - Math.abs(r-layer.r)
+    if (layer.rank !== rank) {
+      layer.rank = rank
+      layer.viewport.style.zIndex = rank
+    }
+    if (layer.focus !== F) {
+      layer.focus = F
+      layer.viewport.style.perspective = F + 'px'
+    }
+    layer.space.style.transform = camera
+  }
+}
+
 // Test the static plane bounds against the four sides of the camera frustum.
 // Project the actual pitch, including the part behind us when looking straight up.
 const bounds = []
@@ -1303,6 +1347,7 @@ function setSide(out,x,y,z) {
   out[3]=Math.abs(x); out[4]=Math.abs(y); out[5]=Math.abs(z)
 }
 function trimScene(yaw) {
+  projectRooms(yaw)
   if (Math.abs(pitch-viewPitch) < .025 && F === viewF && innerWidth === viewWidth &&
       innerHeight === viewHeight && Math.abs(yaw-viewAngle) < .035 &&
       x === viewX && z === viewZ) return
@@ -1377,7 +1422,7 @@ function plane(cls, w, h, X, Y, Z, r) {
     w: sideways ? 0 : w / 2,
     d: sideways ? w / 2 : r.startsWith('rotateX') ? h / 2 : 0
   });
-  world.append(el);
+  mount.append(el);
   return el;
 }
 
@@ -1519,6 +1564,7 @@ function bench(Z) {
 }
 
 function entrance() {
+  beginRoom(0, -1)
   const D = depth, m = D + 1250
   plane('floor lobby', W, 2501, 0, eye, m, 'rotateX(90deg)')
   plane('roof', W, 2500, 0, eye - 1350, m, 'rotateX(-90deg)')
@@ -1595,7 +1641,7 @@ function prepareGalleries() {
   if(!foyerOnly) return
   foyerOnly=false
   bounds.length=0
-  world.replaceChildren()
+  clearRooms()
   viewAngle=NaN
   room()
   trimScene(renderedYaw)
@@ -1612,6 +1658,7 @@ function room() {
   offset = 0;
   rear[rooms - 1] = entrance()
   for (let j = 0; j < rooms; j++) {
+    beginRoom(col(j), row(j))
     offset = center(j)
     const B = base(j), m = B + L / 2
     makeFloor(j, m);
@@ -1827,7 +1874,6 @@ let moved = false, focusId = - 1
 function resize() {
   if (movePad.id !== null || lookPad.id !== null) releaseStick()
   F = Math.min(innerHeight * 1.03, innerWidth * (innerWidth < 760 ? .88: .64))
-  stage.style.perspective = F + 'px';
   schedule()
 }
 
@@ -1874,7 +1920,6 @@ function draw() {
     else smoothing = false
   } else smoothing = false
   if (!smoothing) renderedYaw = a
-  world.style.transform = 'translateZ(' + F + 'px) rotateX(' + pitch + 'rad) rotateY(' + renderedYaw + 'rad) translate3d(' + (-x) + 'px,' + bob + 'px,' + (-z) + 'px)'
   if(foyerOnly && z < depth+1620) prepareGalleries()
   trimScene(renderedYaw)
   // Smooth angular velocity with a 65 ms time constant.
@@ -2151,7 +2196,7 @@ function changeFloor(n, entry = 0) {
     }
     bounds.length = 0
     viewAngle = NaN
-    world.replaceChildren();
+    clearRooms();
     floorNo = n;
     layout = levels[n];
     rooms = layout.length;
@@ -2622,7 +2667,6 @@ function startMuseum() {
   if (!fallback) {
     try {
       resize()
-      world.style.transform = 'translateZ(' + F + 'px) rotateY(0rad) translate3d(0px,0px,' + (-z) + 'px)'
       startFoyer()
       trimScene(0)
       floorTabs()
@@ -2634,7 +2678,7 @@ function startMuseum() {
     }
   }
   // An accessible, static foyer when the 3D view is unavailable.
-  world.replaceChildren()
+  clearRooms()
   stage.className = 'staticFoyer'
   stage.innerHTML = '<div><small>NATHAN OLSSON</small><h1>The Still Room</h1><button class="pill" id="browse">Browse photographs</button></div>'
   $('browse').onclick = openList
