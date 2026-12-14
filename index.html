@@ -1305,7 +1305,7 @@ function setSide(out,x,y,z) {
 function trimScene(yaw) {
   if (Math.abs(pitch-viewPitch) < .025 && F === viewF && innerWidth === viewWidth &&
       innerHeight === viewHeight && Math.abs(yaw-viewAngle) < .035 &&
-      Math.abs(x-viewX)+Math.abs(z-viewZ) < 40) return
+      x === viewX && z === viewZ) return
   viewPitch = pitch
   viewAngle = yaw
   viewX = x
@@ -1324,7 +1324,8 @@ function trimScene(yaw) {
     const dx = b.x-x, dy = b.y+bob, dz = b.z-z
     // Keep nearby geometry mounted through doorways and rapid turns.
     const pad = b.hidden ? 360 : 720
-    let outside = false
+    // Test the physical side of the wall independently of CSS perspective.
+    let outside = b.solid && (b.nx*dx + b.nz*dz > 0.001)
     for (let i=0; !outside && i<4; i++) {
       const n = sides[i]
       const far = n[0]*dx+n[1]*dy+n[2]*dz + n[3]*b.w + n[4]*b.h + n[5]*b.d
@@ -1347,6 +1348,11 @@ function plane(cls, w, h, X, Y, Z, r) {
     top: - h / 2 + 'px',
     transform: 'translate3d(' + (X + offset) + 'px,' + Y + 'px,' + Z + 'px) ' + r
   })
+  const solid = /^(wall|flute|lintel|reveal|marquee)( |$)/.test(cls) && !r.startsWith('rotateX')
+  if (solid) {
+    el.style.webkitBackfaceVisibility = 'visible'
+    el.style.backfaceVisibility = 'visible'
+  }
   const sideways = r.includes('90deg') && r.startsWith('rotateY')
   // Reduce the layout area of large planes while keeping their world bounds.
   if (compactScreen) {
@@ -1360,7 +1366,7 @@ function plane(cls, w, h, X, Y, Z, r) {
   }
   const normal = r.startsWith('rotateX') ? null : (parseFloat(r.slice(8)) || 0) * Math.PI / 180;
   bounds.push({
-    node: el,
+    node: el, solid,
     nx: normal === null ? 0 : Math.sin(normal),
     nz: normal === null ? 0 : Math.cos(normal),
     y: Y,
