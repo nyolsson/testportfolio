@@ -63,14 +63,6 @@
       background-color: #c2b7a6;
     }
 
-    .wall:before,.floor:before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: var(--grain);
-      opacity: .115;
-    }
-
     .bay {
       position: absolute;
       top: 0;
@@ -112,14 +104,6 @@
       background: repeating-linear-gradient(90deg,#45352638 0 1px,transparent 1px 200px),repeating-linear-gradient(#45352638 0 1px,transparent 1px 200px),radial-gradient(ellipse,#ebe2cf,#b3a795 58%,#706354);
       box-shadow: inset 0 0 38px #31241980;
       overflow: hidden;
-    }
-
-    .ref {
-      position: absolute;
-      opacity: .16;
-      filter: blur(15px);
-      mask-image: linear-gradient(#000,transparent);
-      -webkit-mask-image: linear-gradient(#000,transparent);
     }
 
     .roof {
@@ -415,13 +399,6 @@
       box-shadow: inset 0 0 55px #633b3044;
     }
 
-    .floor:after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: repeating-radial-gradient(ellipse 120px 40px at 20% 50%,#fff3,transparent 95% 200%);
-      opacity: .13;
-    }
 
     .roof {
       background: #f4ebdc;
@@ -483,17 +460,6 @@
       box-shadow: inset 0 0 60px #48241580;
     }
 
-    .floor:after {
-      display: none;
-    }
-
-    .gloss {
-      position: absolute;
-      width: 100%;
-      height: 100%;
-      filter: blur(13px);
-      pointer-events: none;
-    }
 
     .boundary {
       position: absolute;
@@ -584,28 +550,8 @@
       background: linear-gradient(90deg,transparent 34%,#966939 34% 34.3%,#7b3025 34.3% 65.7%,#966939 65.7% 66%,transparent 66%),repeating-linear-gradient(#98816c 0 1px,transparent 1px 250px),#d7c4ad;
     }
 
-    .bay {
-      background: var(--wash) center/100% 100%,radial-gradient(ellipse 47% 54% at 50% 62%,#fff0d653,transparent);
-    }
-
     .wall:not(.partition) {
-      background: linear-gradient(90deg,#391e1a54,transparent 10% 90%,#391e1a54),linear-gradient(#54291e99,transparent 20% 80%,#ffdaae35 92%,#512e2266),linear-gradient(rgb(41 43 63 / var(--dusk)),rgb(41 43 63 / var(--dusk))),var(--paint,#d39180);
-    }
-
-    .floor:before {
-      background: var(--stone) 0 0/960px 750px,var(--grain);
-      opacity: .24;
-    }
-
-    .floor:not(.lobby):after {
-      display: block;
-      inset: 10% 25%;
-      background: repeating-linear-gradient(90deg,#fff3ca 0 219px,transparent 219px 240px),#fff3ca1c;
-      mask-image: repeating-linear-gradient(#000 0 216px,transparent 216px 240px);
-      opacity: var(--beam);
-      transform: translateX(var(--shift)) skewY(-8deg);
-      filter: none;
-      pointer-events: none;
+      background: linear-gradient(90deg,#391e1a54,transparent 10% 90%,#391e1a54),linear-gradient(#54291e99,transparent 20% 80%,#ffdaae35 92%,#512e2266),var(--paint,#d39180);
     }
 
     .boundary {
@@ -613,8 +559,8 @@
     }
 
     .roof:after {
-      background: repeating-linear-gradient(90deg,#b4a999 0 6px,transparent 6px 20%),repeating-linear-gradient(#ac9e8d 0 7px,transparent 7px 220px),var(--sky);
-      box-shadow: 0 0 0 8px #817669,0 0 0 22px #dbd1c0,0 0 0 26px #fff5e0,0 0 90px var(--sky);
+      background: repeating-linear-gradient(90deg,#b4a999 0 6px,transparent 6px 20%),repeating-linear-gradient(#ac9e8d 0 7px,transparent 7px 220px),#fffdf1;
+      box-shadow: 0 0 0 8px #817669,0 0 0 22px #dbd1c0,0 0 0 26px #fff5e0,0 0 90px #fffdf1;
     }
 
     .chapters {
@@ -1059,18 +1005,6 @@
         background-position: 0 0;
       }
     }
-    /* The exposure pass is a background, never a filter over the art. */
-    .wall.illuminated, .wall.illuminated:not(.partition) {
-      background: var(--irradiance);
-    }
-    .wall.illuminated .bay { background: none; }
-    .floor.illuminated {
-      background:
-        repeating-linear-gradient(90deg,#5238223d 0 1px,transparent 1px 240px),
-        repeating-linear-gradient(#5238223d 0 1px,transparent 1px 250px),
-        var(--irradiance);
-    }
-    .floor.illuminated::after { opacity: calc(var(--beam) * .45); }
     #shade { background: none; }
     .brand { border-radius: 20px; padding: 4px 10px; background: #291a1299; }
     header, footer { text-shadow: 0 1px 6px #241912; }
@@ -1116,13 +1050,21 @@
     }
     @media (max-width: 360px) { header .brand { display: none; } header .row { margin: auto; } }
     @media (min-width: 551px) and (max-width: 690px) { .brand { font-size: 0; gap: 0; } }
+    #stage.staticFoyer {
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: #fff9ed;
+      background: linear-gradient(90deg,#7e4739,#bf7960 30% 70%,#7e4739);
+    }
+    .staticFoyer h1 { font: 400 clamp(36px,8vw,94px) Georgia,serif; margin: 16px 0 32px }
+    body:has(.staticFoyer) :is(footer,#stickToggle,#help) { display:none }
   
     body:has(#viewer:not([hidden]),#index:not([hidden])) #stage,
     body:has(#viewer:not([hidden]),#index:not([hidden])) #shade,
     body.suspended #stage { display:none!important }
     .compact #world { will-change:auto }
     .compact .wall { transform-style:flat }
-    .compact .wall::before,.compact .floor::before,.compact .floor::after { display:none!important }
     .compact .floor { background:repeating-linear-gradient(90deg,#68453933 0 0.5px,transparent .5px 60px),repeating-linear-gradient(#68453933 0 .5px,transparent .5px 62.5px),radial-gradient(ellipse,#eee1ce,#b4987e);box-shadow:inset 0 0 14px #48241580 }
     .compact .roof { box-shadow:inset 0 0 14px #8b6c55 }
     .compact .roof::after { background:repeating-linear-gradient(90deg,#baaf9f 0 1px,transparent 1px 8px),repeating-linear-gradient(#ac9e8d 0 2px,transparent 2px 55px),var(--sky);box-shadow:0 0 0 5px #dbd1c0,0 0 18px var(--sky) }
@@ -1781,204 +1723,11 @@ function plane(cls, w, h, X, Y, Z, r) {
   world.append(el);
   return el
 }
-// Linear-light room solver. All coordinates here are metres, with Y up.
-// A worker receives dimensions, paint and fixture coordinates only, never photos.
-function bakeRoom({quality, sun, paint, lights}) {
-  const pi = Math.PI
-  const grid = [3, 6, 10][quality]
-  const density = [4, 8, 14][quality]
-  const color = [1, 3, 5].map(i => Math.pow(parseInt(paint.slice(i, i+2), 16) / 255, 2.2))
-  const stone = [.69, .57, .435]
-  const sky = [1, .89 + .11 * sun, .75 + .37 * sun]
-  const tungsten = [1, .82, .62]
-  const area = []
-  // Stratified samples of a 6 × 12.3 m luminous ceiling.
-  for (let i = 0; i < grid; i++) {
-    for (let j = 0; j < 2 * grid; j++) {
-      area.push([-3 + 6 * (i + .5) / grid, 1.35 + 12.3 * (j + .5) / (grid * 2)])
-    }
-  }
-  const lampList = lights.map(([x, z, side]) => {
-    const a = side ? x - side * 1.825 : x
-    const b = side ? z : z > 7.5 ? 13.175 : 1.825
-    const r = Math.hypot(x-a, 3.04, z-b)
-    return [a, b, (x-a)/r, -3.04/r, (z-b)/r]
-  })
-  // Importance-free area integration and analytic cosine-power spot photometry.
-  function incident(x, y, z, nx, ny, nz) {
-    const h = 4.8 - y
-    let flux = 0, spots = 0
-    for (let i = 0; i < area.length; i++) {
-      const dx = area[i][0] - x, dz = area[i][1] - z
-      const r2 = dx*dx + dz*dz + h*h
-      const c = nx*dx + ny*h + nz*dz
-      if (c <= 0) continue
-      // Sample visibility through the horizontal oak seat at 0.465 m.
-      if (y < .465 && x > 1 && x < 3.6 && z > 2.6 && z < 7.4) {
-        const t = (.465-y)/h
-        if (Math.abs(x+t*dx-2.35)<.32 && Math.abs(z+t*dz-5)<1.225) continue
-      }
-      flux += c*h/(r2*r2)
-    }
-    flux *= (55 + 430*sun) * 73.8 / area.length
-    for (const l of lampList) {
-      const dx = l[0]-x, dy = 4.69-y, dz = l[1]-z
-      const d2 = dx*dx + dy*dy + dz*dz
-      const c = nx*dx + ny*dy + nz*dz
-      if (c <= 0 || d2 > 49) continue
-      const inv = 1/Math.sqrt(d2)
-      const aim = -(dx*l[2]+dy*l[3]+dz*l[4])*inv
-      if (aim > .70) spots += 9600 * Math.pow(aim, 18) * c * inv / d2
-    }
-    return sky.map((s,i) => flux*s + spots*tungsten[i])
-  }
-
-  // Diffuse finite patches store reflected radiance for one indirect bounce.
-  const patches = []
-  function patch(x,y,z,nx,ny,nz,size,albedo) {
-    const e = incident(x,y,z,nx,ny,nz)
-    patches.push([x,y,z,nx,ny,nz,size,...e.map((v,i)=>v*albedo[i]/pi)])
-  }
-  for (let i=0;i<4;i++) for (let j=0;j<5;j++) {
-    patch(-4.5+i*3,0,1.5+j*3,0,1,0,9,stone)
-  }
-  for (let sign of [-1,1]) for(let i=0;i<5;i++) for(let j=0;j<2;j++) {
-    const y = 1.2+2.4*j
-    patch(6*sign,y,1.5+3*i,-sign,0,0,7.2,color)
-    patch(-4.8+2.4*i,y,7.5+7.5*sign,0,0,-sign,5.76,color)
-  }
-
-  // Fixed exposure with a soft shoulder. Only architectural pixels pass here.
-  const exposure = .0039 / (1 + .72*sun)
-  function encode(v) {
-    const t = v*exposure
-    const linear = t < .52 ? t : 1-.48*Math.exp(-((t-.52)/.48))
-    return 255*(linear <= .0031308 ? 12.92*linear : 1.055*Math.pow(linear,1/2.4)-.055)
-  }
-  function shade(pixels, index, x,y,z,nx,ny,nz) {
-    const e = incident(x,y,z,nx,ny,nz)
-    for (const b of patches) {
-      const dx=b[0]-x, dy=b[1]-y, dz=b[2]-z
-      const c=nx*dx+ny*dy+nz*dz
-      const d=-(b[3]*dx+b[4]*dy+b[5]*dz)
-      if (c<=0 || d<=0) continue
-      const r2=dx*dx+dy*dy+dz*dz
-      const transfer=b[6]*c*d/(r2*(r2+b[6]/pi))
-      for(let k=0;k<3;k++) e[k]+=transfer*b[k+7]
-    }
-    const edge = ny ? Math.min(6-Math.abs(x),z,15-z) : Math.min(y,4.8-y,nz?6-Math.abs(x):Math.min(z,15-z))
-    const contact=1-.28*Math.exp(-Math.max(0,edge)*3.7)
-    const albedo=ny?stone:color
-    for(let k=0;k<3;k++) pixels[index+k]=encode((e[k]+90)*albedo[k]*contact)
-    pixels[index+3]=255
-  }
-  const maps=[]
-  for(const type of ['stone','east','west','north','south']){
-    const width=(type==='east'||type==='west'?15:12)*density
-    const height=Math.round((type==='stone'?15:4.8)*density)
-    const pixels=new Uint8ClampedArray(width*height*4)
-    for(let j=0;j<height;j++) for(let i=0;i<width;i++){
-      const u=(i+.5)/width, v=(j+.5)/height, y=(1-v)*4.8
-      const idx=(j*width+i)*4
-      if(type==='stone') shade(pixels,idx,12*u-6,0,15*v,0,1,0)
-      if(type==='east') shade(pixels,idx,6,y,15*u,-1,0,0)
-      if(type==='west') shade(pixels,idx,-6,y,15*(1-u),1,0,0)
-      if(type==='north') shade(pixels,idx,12*u-6,y,0,0,0,1)
-      if(type==='south') shade(pixels,idx,6-12*u,y,15,0,0,-1)
-    }
-    maps.push({type,width,height,pixels})
-  }
-  return maps
-}
-
-// One in-flight job, with reusable maps shared by rooms with matching fixtures.
-const surfaces = new Map()
-const baked = new Map()
-let baker, pending, timer, revision=0, generation=0
-function surface(j, node, type, start=0) {
-  if (!surfaces.has(j)) surfaces.set(j, [])
-  surfaces.get(j).push({node,type,start})
-  return node
-}
-function createBaker() {
-  if (typeof Worker==='undefined' || baker===false) return false
-  if (baker) return true
-  let src
-  try {
-    const program = bakeRoom.toString() + '\nself.onmessage = ({data}) => { const maps=bakeRoom(data); self.postMessage(maps,maps.map(m=>m.pixels.buffer)) }'
-    src=URL.createObjectURL(new Blob([program],{type:'text/javascript'}))
-    baker=new Worker(src)
-    baker.onerror=()=>{baker.terminate();baker=false;pending=null}
-    baker.onmessage=({data})=>{
-      const job=pending
-      pending=null
-      if (!job || job.generation!==generation) { queueLighting(); return }
-      const textures={}
-      for (const {type,width,height,pixels} of data) {
-        const tile=document.createElement('canvas')
-        tile.width=width
-        tile.height=height
-        tile.getContext('2d').putImageData(new ImageData(pixels,width,height),0,0)
-        textures[type]='url('+tile.toDataURL()+')'
-      }
-      baked.set(job.key,{textures,quality:job.quality})
-      if (baked.size>12) baked.delete(baked.keys().next().value)
-      if (job.revision===revision) refine()
-      else queueLighting()
-    }
-    return true
-  } catch {
-    baker=false
-    return false
-  } finally {
-    if(src) URL.revokeObjectURL(src)
-  }
-}
-function queueLighting() {
-  if (typeof Worker==='undefined'||baker===false) return
-  revision++
-  clearTimeout(timer)
-  timer=setTimeout(refine,480)
-}
-function refine() {
-  if (!viewer.hidden || !gallery.hidden || goal || walking() || angularSpeed > .45 || trip || !createBaker()) return
-  const j=z>=depth?rooms-1:at(x,z)
-  if (!surfaces.has(j)) return
-  const lights=photos.filter(p=>here(p)&&p.room===j).map(p=>[
-    (p.x-center(j))/200,(p.z-base(j))/200,p.slot<0||p.slot===8?0:Math.sign(p.x-center(j))
-  ])
-  const spec={lights,paint:exhibit(j)[3],sun:Math.round(daylight*24)/24}
-  const key=JSON.stringify(spec), previous=baked.get(key)
-  if(previous){
-    for(const {node,type,start} of surfaces.get(j)){
-      const texture=previous.textures[type]
-      if(node.applied===texture)continue
-      node.applied=texture
-      const size=type==='stone'?'100% 100%':(type==='east'||type==='west'?L:W)+'px 960px'
-      node.style.setProperty('--irradiance',texture+' '+(-start)+'px 0 / '+size+' no-repeat')
-      if(!node.className.includes('illuminated'))node.className+=' illuminated'
-    }
-  }
-  const quality=previous?previous.quality+1:0
-  const maxQuality=lean?0:innerWidth<760?1:2
-  if(pending||quality>maxQuality)return
-  pending={generation,revision,key,quality}
-  baker.postMessage({...spec,quality})
-}
-
 const limit = 420
-const floors = []
+
 
 function makeFloor(j, m) {
   const floor = plane('floor', W, L + 1, 0, eye, m, 'rotateX(90deg)')
-  surface(j, floor, 'stone')
-  let c = document.createElement('canvas')
-  c.width = lean || innerWidth < 760 ? 160 : 256;
-  c.height = c.width * L / W
-  c.className = 'gloss';
-  if (!compactScreen) floor.append(c);
-  if (!compactScreen) floors.push(c); else c.width=c.height=0
-
   function line(u, v, w, h) {
     if(compactScreen){u/=4;v/=4;w/=4;h/=4}
     const strip = document.createElement('div');
@@ -1996,59 +1745,6 @@ function makeFloor(j, m) {
   }
   line(415, 415, cell(col(j), row(j) + 1) < 0 ? 1570: 435, 10)
   line(415, L - 425, cell(col(j), row(j) - 1) < 0 && j !== rooms - 1 ? 1570 : 435, 10)
-}
-// Intersect rays from the eye to virtual images below the stone with the floor.
-let lastX = - 999, lastZ = - 999, dirty = true
-
-// View-dependent reflections in the stone floor
-function reflect() {
-  if (!dirty && Math.hypot(x - lastX, z - lastZ) < (lean ? 48: 16)) return
-  dirty = false;
-  lastX = x;
-  lastZ = z
-  floors.forEach((c, j) => {
-    const base = depth - (row(j) + 1) * L, X0 = center(j)
-    if (Math.abs(x - X0) > 2100 || z < base - 1200 || z > base + L + 1200) return
-    const ctx = c.getContext('2d'), scale = c.width / W
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    ctx.clearRect(0, 0, W, L)
-    const u = X => W / 2 + x - X0 + (X + X0 - x) * eye / (eye + H), v = Z => z - base + (Z - z) * eye / (eye + H)
-    // The projected skylight is brighter at grazing angles on polished stone.
-    const cosView = (eye + H) / Math.hypot(eye + H, x - X0, z - base - L/2)
-    const fresnel = .04 + .96 * (1 - cosView)**5
-    ctx.globalAlpha = Math.min(.65, (.08 + .31 * daylight) * (.8 + 4 * fresnel))
-    ctx.fillStyle = '#fffff0'
-    for (let k = 0; k < 5; k++) for (let r = 0; r < 10; r++) {
-      let X = - 600 + 240 * k, Z = base + 270 + 246 * r
-      ctx.fillRect(u(X), v(Z), u(X + 218) - u(X), v(Z + 222) - v(Z))
-    }
-    ctx.globalAlpha = .78
-    for (let s of [ - 835, 835]) for (let k = 0; k < 6; k++)ctx.fillRect(u(s) - 11, v(base + 356 + 452 * k) - 11, 22, 22)
-    if (!lean && !lowBudget) for (let p of photos) {
-      if (!here(p) || p.room !== j || !p.level || !p.img.naturalWidth || p.z < base || p.z > base + L) continue
-      const w = p.width - 42, h = p.height - 42, dx = Math.cos(p.a) * w, dz = Math.sin(p.a) * w
-      const vx = p.x - x - dx / 2, vz = p.z - z - dz / 2
-      if (Math.abs(vx * dz - vz * dx) < 1) continue
-      const bands = innerWidth < 760 ? 5 : 8
-      for (let k = 0; k < bands; k++) {
-        const t = eye / (2 * eye - h / 2 + h * k / bands), dt = eye / (2 * eye - h / 2 + h * (k + 1) / bands) - t
-        ctx.setTransform(scale * t * dx, scale * t * dz, scale * dt * vx, scale * dt * vz, scale * (W / 2 + x - X0 + t * vx), scale * (z - base + t * vz))
-        ctx.globalAlpha = Math.min(.42, .14 + 1.8*fresnel) * (1 - .9*k / bands)
-        ctx.drawImage(p.img, 0, p.img.naturalHeight * (bands - 1 - k) / bands, p.img.naturalWidth, p.img.naturalHeight / bands, 0, 0, 1, 1.12)
-      }
-    }
-    // Bake the soft focus once at reflection resolution, not on a room-sized layer.
-    if (typeof ctx.filter === 'string') {
-      c.style.filter = 'none'
-      ctx.save()
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.globalAlpha = 1
-      ctx.globalCompositeOperation = 'copy'
-      ctx.filter = 'blur(' + Math.max(1, 13 * scale) + 'px)'
-      ctx.drawImage(c, 0, 0)
-      ctx.restore()
-    }
-  })
 }
 let forward = 0, strafe = 0, phase = 0, bob = 0
 
@@ -2197,45 +1893,6 @@ function heading(j, g = layout[j]) {
   const [n, name, copy] = meta(g)
   return '<small>GALLERY ' + n + '</small><strong>' + escapeText(name) + '</strong><span>' + copy + '</span>'
 }
-let daylight = 1
-
-function lightClock(date = new Date()) {
-  const hour = date.getHours() + date.getMinutes() / 60
-  daylight = clamp(Math.sin((hour - 6) * Math.PI / 13), 0, 1)
-  const style = world.style
-  style.setProperty('--sky', daylight < .05 ? '#65748b': daylight < .45 ? '#ffdbb2': '#fffdf1')
-  style.setProperty('--beam', String(.29 * daylight))
-  style.setProperty('--shift', Math.round((hour - 12.5) * 102) + 'px')
-  style.setProperty('--dusk', String(.25 * (1 - daylight)))
-  dirty = true
-}
-// Bake a diffuse spotlight lobe at wall scale. Distance and cosine use scene units.
-
-function materialMaps() {
-
-  function map(key, n, paint) {
-    const c = document.createElement('canvas');
-    c.width = c.height = n
-    const ctx = c.getContext('2d'), g = ctx.createImageData(n, n)
-    for (let i = 0; i < g.data.length; i += 4) {
-      const u = i / 4 % n / n, v = Math.floor(i / 4 / n) / n
-      g.data.set(paint(u, v), i)
-    }
-    ctx.putImageData(g, 0, 0);
-    world.style.setProperty(key, 'url(' + c.toDataURL() + ')')
-  }
-  map('--wash', 128, (u, v) => {
-    const dx = (u - .5) * 960, y = v * 960 - 22, r = Math.hypot(dx, y, 365)
-    const alignment = (365 * 365 + 608 * y) / (r * Math.hypot(365, 608))
-    const flux = Math.pow(Math.max(0, alignment), 13) * (365 / r) * 500000 / (r * r)
-    return [255, 233, 187, Math.min(145, 155 * flux) * Math.sin(Math.PI * u) ** 2]
-  })
-  map('--stone', 256, (u, v) => {
-    const a = u * tau, b = v * tau, t = 3 * a + b + 1.5 * Math.sin(2 * b + a) + .19 * Math.sin(9 * a - 7 * b) + .08 * Math.sin(29 * b + 16 * a)
-    const vein = Math.pow(Math.abs(Math.sin(t)), 28)
-    return [104, 74, 52, 6 + 20 * vein + 5 * Math.sin(t)]
-  })
-}
 // Inactive bays get a recessed work site instead of walkable floor geometry.
 
 function barricade(w, X, Z, rot) {
@@ -2245,20 +1902,6 @@ function barricade(w, X, Z, rot) {
 
 // Build only the current floor and its accessible doorways
 function room() {
-  generation++
-  surfaces.clear()
-  if (!compactScreen) materialMaps(); else world.style.setProperty("--wash","linear-gradient(transparent,transparent)")
-  lightClock()
-  let c = document.createElement('canvas');
-  c.width = c.height = 192
-  let ctx = c.getContext('2d'), g = ctx.createImageData(192, 192), seed = 919
-  for (let i = 0; i < g.data.length; i += 4) {
-    seed = seed * 16807 % 2147483647;
-    g.data.fill(seed % 256, i, i + 3);
-    g.data[i + 3] = 255
-  }
-  ctx.putImageData(g, 0, 0);
-  world.style.setProperty('--grain', 'url(' + c.toDataURL() + ')')
   const side = [], ends = [], rear = [], cy = eye - H / 2
   offset = 0;
   rear[rooms - 1] = entrance()
@@ -2274,7 +1917,6 @@ function room() {
       const parts = []
       for (const [lo, hi] of pass ? [[0, 1200], [1800, L]]: [[0, L]]) {
         let wall = plane('wall', hi - lo, H, s * (W / 2 - (pass ? 38: 0)), cy, B + (lo + hi) / 2, rot)
-        surface(j, wall, s === 1 ? 'east' : 'west', s === 1 ? lo : L-hi)
         wall.style.setProperty('--paint', exhibit(j)[3])
         parts.push( {lo, hi, wall})
       }
@@ -2298,12 +1940,10 @@ function room() {
     if (open && cell(col(j), row(j) + 1) < 0)barricade(722, 0, B + 44, "")
     const zWall = B + (open ? 55: 0)
     const front = plane('wall', open ? 840: W, H, open ? - 780: 0, cy, zWall, '')
-    surface(j, front, 'north')
     ends[j] = {wall: front, open, zWall}
     let call = front
     if (open) {
       call = plane('wall', 840, H, 780, cy, zWall, '')
-      surface(j, call, 'north', 1560)
       plane('lintel', 720, 300, 0, eye - 810, zWall, '').innerHTML = '<div class="way">' + (cell(col(j), row(j) + 1) < 0 ? 'Closed': escapeText(exhibit(cell(col(j), row(j) + 1))[1])) + '</div>'
       for (const s of [ - 1, 1])plane('reveal', 110, 660, s * door, eye - 330, B, 'rotateY(' + ( - s * 90) + 'deg)')
       plane('reveal', 720, 110, 0, eye - 660, B, 'rotateX(-90deg)')
@@ -2330,9 +1970,9 @@ function room() {
       if (backOpen && cell(col(j), row(j)-1)<0) barricade(722, 0, B+L-44, "rotateY(180deg)")
       const Z = B + L - (backOpen ? 55: 0)
       const back = plane('wall partition chapters', 840, H, 780, cy, Z, 'rotateY(180deg)')
-      surface(j, back, 'south').innerHTML = heading(j)
-      rear[j] = surface(j, plane('wall', 840, H, -780, cy, Z, 'rotateY(180deg)'), 'south', 1560)
-      if (!backOpen) surface(j, plane('wall',720,H,0,cy,Z,'rotateY(180deg)'), 'south',840)
+      back.innerHTML = heading(j)
+      rear[j] = plane('wall', 840, H, -780, cy, Z, 'rotateY(180deg)')
+      if (!backOpen) plane('wall',720,H,0,cy,Z,'rotateY(180deg)')
       if (backOpen) {
         plane('lintel', 720, 300, 0, eye - 810, Z, 'rotateY(180deg)')
       }
@@ -2382,10 +2022,6 @@ function room() {
     frame.style.width = p.width + 'px';
     frame.style.height = p.height + 'px'
     p.img = new Image();
-    p.img.onload = () => {
-      dirty = true;
-      schedule()
-    };
     p.img.alt = p.title;
     p.img.decoding = 'async';
     p.img.draggable = false;
@@ -2471,14 +2107,14 @@ function stream(p, n) {
 }
 
 // Visibility and desktop and mobile camera projection
-let nextUpdate = 0, nextReflection = 0, settleTimer
+let nextUpdate = 0, settleTimer
 let renderedYaw = 0, smoothing = false
 let previousYaw = 0, previousTime = 0, angularSpeed = 0
 let lastCamera = '', lastAction = '', lowBudget = false, slowFrames = 0
 
 // The compositor moves the camera every frame. Content and the map can update less often.
 function draw() {
-  if (!viewer.hidden || !gallery.hidden) return
+  if (fallback || !viewer.hidden || !gallery.hidden) return
   // Consume uneven pointer samples at display cadence. Never delay teleports.
   if (smoothing && !goal && !reduced.matches) {
     const gap = wrap(a - renderedYaw)
@@ -2538,10 +2174,6 @@ function draw() {
     if (here(p) && (p.room === occupied || (turning && p.level))) visible.add(i)
   })
   photos.forEach((p, i) => here(p) && stream(p, visible.has(i) ? (i === current && near(p) && !moving && !lean ? 1560 : p.level || 480) : 0))
-  if (!turning && (!moving || then >= nextReflection)) {
-    if (!compactScreen) reflect()
-    nextReflection = then + (lowBudget || lean ? 360 : 160)
-  }
   const foyer = z > depth
   const empty = !foyer && best === Infinity
   const action = foyer ? 'Enter exhibition ↑' : empty ? 'Choose gallery' :
@@ -2559,7 +2191,6 @@ function draw() {
       exhibit(galleryOf(current)).slice(0,2).join(' — ')+' · '+num(current+1)+' / '+num(N)
   }
   drawMap()
-  if (!compactScreen && !moving) queueLighting()
 }
 const speed = $('speed')
 let pace = 1
@@ -2661,7 +2292,6 @@ function finishRide() {
   trip = null;
   cabin.hidden = true;
   cabin.className = ''
-  queueLighting()
   $('directory').focus()
 }
 
@@ -2715,7 +2345,6 @@ function changeFloor(n, entry = 0) {
     bounds.length = 0
     viewAngle = NaN
     world.replaceChildren();
-    floors.length = 0;
     floorNo = n;
     layout = levels[n];
     rooms = layout.length;
@@ -2726,7 +2355,6 @@ function changeFloor(n, entry = 0) {
   x = Math.floor(entry / deep) * W;
   z = base(rooms - 1 - entry) + L - 580;
   a = 0;
-  dirty = true;
   focusId = - 1
   current = Math.max(0, photos.findIndex(p => here(p) && p.entry === entry))
   schedule()
@@ -2842,6 +2470,7 @@ function walk(f, s = 0) {
 }
 
 function schedule() {
+  if (fallback) return
   if (!raf)raf = requestAnimationFrame(tick)
 }
 
@@ -3011,7 +2640,7 @@ function closeView() {
   viewer.hidden = true;
   big.removeAttribute('src');
   origin?.focus()
-  if (gallery.hidden) {
+  if (gallery.hidden && !fallback) {
     if (location.hash.startsWith('#photo-'))history.replaceState(null, '', location.href.split('#')[0]);
     tour(current)
   }
@@ -3055,7 +2684,7 @@ function openList() {
   stopMotion();
   goal = null;
   gallery.hidden = false;
-  $('exitIndex').hidden = fallback
+  $('exitIndex').hidden = false
   if (!$('list').children.length) for (let j = names.length - 1; j >= 0; j--) {
     if (!photos.some(p => p.group === j)) continue
     let title = document.createElement('div');
@@ -3079,6 +2708,7 @@ function openList() {
 $('openIndex').onclick = openList
 $('exitIndex').onclick = () => {
   gallery.hidden = true;
+  if (fallback) { $('browse').focus(); return }
   resize();
   $('openIndex').focus();
   schedule()
@@ -3092,9 +2722,10 @@ window.onkeydown = e => {
   if (e.target === speed && e.key.startsWith('Arrow')) return
   if (lift.open || guide.open || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.key === 'Escape') {
-    if (!viewer.hidden)closeView(); else if (!gallery.hidden && !fallback)$('exitIndex').click();
+    if (!viewer.hidden)closeView(); else if (!gallery.hidden)$('exitIndex').click();
     return
   }
+  if (fallback && viewer.hidden) return
   if (!gallery.hidden && viewer.hidden) return
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault();
@@ -3112,8 +2743,37 @@ window.onblur = () => {
   stopMotion();
   drag = null
 }
-// #index is a direct way to browse without constructing the 3D scene.
-if (compactScreen && location.hash==='#index') fallback=true
+// Establish the same first frame before any wall can appear on screen.
+// Reduced motion changes movement, never the visitor's starting room.
+function startMuseum() {
+  if (!fallback) {
+    try {
+      resize()
+      world.style.transform = 'translateZ(' + F + 'px) rotateY(0rad) translate3d(0px,0px,' + (-z) + 'px)'
+      room()
+      trimScene(0)
+      floorTabs()
+      window.onresize = resize
+      return
+    } catch (error) {
+      console.error(error)
+      fallback = true
+    }
+  }
+  // An accessible, static foyer when the 3D view is unavailable.
+  world.replaceChildren()
+  stage.className = 'staticFoyer'
+  stage.innerHTML = '<div><small>NATHAN OLSSON</small><h1>The Still Room</h1><button class="pill" id="browse">Browse photographs</button></div>'
+  $('browse').onclick = openList
+  $('count').textContent = 'FOYER'
+  $('title').textContent = 'The Still Room'
+  $('inspect').textContent = 'Browse photographs'
+  $('inspect').onclick = openList
+  $('directory').hidden = true
+  $('exitIndex').hidden = false
+  stage.onpointerdown = stage.ondblclick = stage.onwheel = null
+}
+startMuseum()
 document.addEventListener?.('visibilitychange',()=>{
   if(!compactScreen) return
   document.body.classList.toggle('suspended',document.hidden)
@@ -3123,28 +2783,6 @@ document.addEventListener?.('visibilitychange',()=>{
   } else if(!viewer.hidden) showDetail(photos[current])
   else schedule()
 })
-if (fallback || location.hash === '#index')openList()
-if (!fallback) {
-  try {
-    // Position the camera before constructing any planes.
-    x=0; z=depth+2130; a=renderedYaw=0
-    resize()
-    world.style.transform='translateZ('+F+'px) rotateY(0rad) translate3d(0px,0px,'+(-z)+'px)'
-    room()
-    trimScene(0)
-    floorTabs();
-    window.onresize = resize;
-    if (gallery.hidden)resize()
-    if (typeof setInterval !== 'undefined')setInterval(() => {
-      lightClock();
-      schedule()
-    }, 60000)
-  } catch (error) {
-    console.error(error);
-    fallback = true;
-    openList()
-  }
-}
 
 function linkedPhoto() {
   const i = photos.findIndex(p => location.hash === '#photo-' + p.id)
