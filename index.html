@@ -531,6 +531,7 @@
       overflow: auto;
     }
 
+    .planLink { display:block; color:#ffe2b4; font-size:14px; padding:10px 0; text-underline-offset:4px }
     #lift h3 {
       font: 12px monospace;
       text-transform: uppercase;
@@ -576,6 +577,7 @@
       background: #ffe7be;
     }
 
+    .planLink { display:block; color:#ffe2b4; font-size:14px; padding:10px 0; text-underline-offset:4px }
     #lift h3 {
       margin-top: 22px;
     }
@@ -594,6 +596,14 @@
       color: #59301f;
     }
 
+    .wall.partition.chapters {
+      color:#fff5df;
+      background:linear-gradient(#21181666,#21181633 50%,#21181660),var(--paint,#9a6954);
+    }
+    .wall.divider { box-shadow:inset 0 -18px #493226,inset 0 8px #e3bd8c }
+    .divider .frame { top:50% }
+    .divider .bay { background:radial-gradient(ellipse 49% 60%,#ffe9bc99,transparent) }
+    .dividerEdge { background:linear-gradient(90deg,#755039,#b18c5a 28%,#876646 80%,#503827) }
     .station.wide {
       left: 65%;
       width: 31%;
@@ -1084,6 +1094,7 @@
       <h2>Choose a gallery</h2>
       <button class=round aria-label=Close id=return>×</button>
     </div>
+    <a class=planLink id=planLink></a>
     <div id=stops></div>
   </dialog>
   <dialog id=guide>
@@ -1562,9 +1573,25 @@ const num = i => String(i).padStart(2, '0')
 // Each exhibition can span several rooms without displacing other collections.
 const names = ["9","8","7","More Photos","Amber Shadows","Another room","Elsewhere","In Passing","Companions"]
 const numbering = ["IX","VIII","VII","VI","V","IV","III","II","I"]
-const across = 2, deep = 2, roomsPerFloor = across * deep
-// The seventh print goes on the uninterrupted outside wall, opposite the passage.
-const frameSlots = [-1, 0, 4, 2, 6, 8, 'outer']
+const defaultPlan = 3
+const requestedPlan = /[?&]layout=([23])x\1(?:&|$)/.exec(location.search || '')
+const across = requestedPlan ? Number(requestedPlan[1]) : defaultPlan
+const deep = across, roomsPerFloor = across * deep
+const isIsland = entry => across===3 && (entry===3 || entry===4)
+const hasLift = entry => entry===1 || entry===3
+// Slot 8 is the rear wall, 9 the second front bay and 10/11 the two island faces.
+function rowFor(entry) {
+  const k=entry%deep
+  return Math.floor(entry/deep)%2 ? deep-1-k : k
+}
+function wallOrder(entry) {
+  if (isIsland(entry)) return [10,11,0,4,-1,2,6]
+  const column=Math.floor(entry/deep)
+  if (column===0) return [-1,4,6,0,5,2,8]
+  if (column===across-1) return rowFor(entry)===0
+    ? [8,0,2,1,4,6,-1] : [-1,0,2,1,4,6,8]
+  return [8,0,4,2,6,-1,9]
+}
 const levels = []
 for (let group = names.length - 1; group >= 0; group--) {
   const queue = photos.filter(p => p.group === group)
@@ -1572,11 +1599,12 @@ for (let group = names.length - 1; group >= 0; group--) {
   do {
     if (!levels.length || levels.at(-1).length === roomsPerFloor) levels.push([])
     const floor = levels.at( - 1), index = floor.length
+    const frameSlots = wallOrder(index)
     floor.push(group)
     queue.splice(0, frameSlots.length).forEach((p, k) => {
       p.levelIndex = levels.length - 1;
       p.entry = index;
-      p.slot = frameSlots[k] === 'outer' ? (index < deep ? 5 : 1) : frameSlots[k]
+      p.slot = frameSlots[k]
     })
   }while (queue.length)
 }
@@ -1586,7 +1614,8 @@ const L = 3000, W = 2400, H = 960, eye = 330, door = 360
 let floorNo = 0, layout = levels[0], rooms = layout.length, depth = deep * L, offset = 0
 const col = j => Math.floor((rooms - 1 - j) / deep)
 // Walk away from the foyer, turn right and return along the second column.
-const row = j => col(j) === 1 ? deep - 1 - (rooms - 1 - j) % deep : (rooms - 1 - j) % deep
+const row = j => rowFor(rooms-1-j)
+const island = j => isIsland(rooms-1-j)
 const base = j => depth - (row(j) + 1) * L
 const center = j => W * col(j)
 
@@ -1672,6 +1701,7 @@ function plane(cls, w, h, X, Y, Z, r) {
   world.append(el);
   return el
 }
+const hasBench = true
 const limit = 420
 
 function makeFloor(j, m) {
@@ -1845,8 +1875,13 @@ function meta(g) {
   ]
 }
 
+// Alternate warm plaster, cool mineral colors and darker accent galleries.
+const paint = ['#ce8971','#829c97','#c19a65','#8194af','#a76766',
+               '#94a27d','#b4859a','#668794','#bf8254']
 function exhibit(j) {
-  return meta(layout[j])
+  const info=meta(layout[j])
+  info[3]=paint[(floorNo*roomsPerFloor+rooms-1-j)%paint.length]
+  return info
 }
 
 function escapeText(s) {
@@ -1870,14 +1905,26 @@ function barricade(w, X, Z, rot) {
 
 // Build only the current floor and its accessible doorways
 function room() {
-  const side = [], ends = [], rear = [], cy = eye - H / 2
+  const side = [], ends = [], rear = [], dividers = [], cy = eye - H / 2
   offset = 0;
   rear[rooms - 1] = entrance()
   for (let j = 0; j < rooms; j++) {
     offset = center(j)
     const B = base(j), m = B + L / 2
     makeFloor(j, m);
-    if (!compactScreen) bench(m - 500)
+    if (island(j)) {
+      const faces=[]
+      for(const sign of [1,-1]) {
+        const face=plane('wall divider',840,660,0,0,m+sign*36,sign>0?'':'rotateY(180deg)')
+        face.style.setProperty('--paint',exhibit(j)[3])
+        faces.push(face)
+        plane('dividerEdge',72,660,420*sign,0,m,'rotateY('+sign*90+'deg)')
+      }
+      plane('dividerEdge',840,72,0,-330,m,'rotateX(-90deg)')
+      dividers[j]=faces
+    } else if (hasBench) {
+      bench(m - 500)
+    }
     plane('roof', W, L + 1, 0, eye - H, m, 'rotateX(-90deg)')
     side[j] = []
     for (const s of [1, - 1]) {
@@ -1918,14 +1965,17 @@ function room() {
       for (const s of [ - 1, 1])plane('reveal', 110, 660, s * door, eye - 330, B, 'rotateY(' + ( - s * 90) + 'deg)')
       plane('reveal', 720, 110, 0, eye - 660, B, 'rotateX(-90deg)')
     }
+    ends[j].right=call
+    const entry=rooms-1-j
+    const reverseEnd=col(j)===1 && row(j)===0
     const panel = document.createElement('div');
-    panel.className = 'station' + (open ? '': ' wide')
+    panel.className = 'station' + (open && !reverseEnd ? '': ' wide')
     const name = document.createElement('strong');
     name.textContent = exhibit(j)[1];
     panel.append(name)
     for (const dir of [1, - 1]) {
       const target = floorNo + dir
-      if (!levels[target]) continue
+      if (!hasLift(entry) || !levels[target]) continue
       let button = document.createElement('button');
       button.className = 'call'
       button.textContent = (dir > 0 ? '↑  Press here to go to next floor': '↓  Press here to go to previous floor')
@@ -1934,15 +1984,22 @@ function room() {
       }
       panel.append(button)
     }
-    call.append(panel)
+    if (!reverseEnd) call.append(panel)
     if (j !== rooms - 1) {
       const backOpen = row(j) > 0
       if (backOpen && cell(col(j), row(j)-1)<0) barricade(722, 0, B+L-44, "rotateY(180deg)")
       const Z = B + L - (backOpen ? 55: 0)
-      const back = plane('wall partition chapters', 840, H, 780, cy, Z, 'rotateY(180deg)')
-      back.innerHTML = heading(j)
-      rear[j] = plane('wall', 840, H, -780, cy, Z, 'rotateY(180deg)')
-      if (!backOpen) plane('wall',720,H,0,cy,Z,'rotateY(180deg)')
+      if (backOpen) {
+        const back=plane('wall partition chapters',840,H,780,cy,Z,'rotateY(180deg)')
+        back.style.setProperty('--paint',exhibit(j)[3])
+        back.innerHTML=heading(j)
+        rear[j]=plane('wall',840,H,-780,cy,Z,'rotateY(180deg)')
+      } else {
+        // A continuous, inward-facing exhibition wall closes the return aisle.
+        rear[j]=plane('wall',W,H,0,cy,Z,'rotateY(180deg)')
+        if (reverseEnd) rear[j].append(panel)
+      }
+      rear[j].style.setProperty('--paint',exhibit(j)[3])
       if (backOpen) {
         plane('lintel', 720, 300, 0, eye - 810, Z, 'rotateY(180deg)')
       }
@@ -1952,14 +2009,28 @@ function room() {
   $('directory').textContent = 'Floors · ' + (floorNo + 1)
   photos.forEach((p, i) => {
     if (!here(p)) return
-    const j = p.room, end = p.slot === -1 || p.slot === 8, left = p.slot >= 4, s = left ? - 1: 1
+    const j = p.room, end = p.slot === -1 || p.slot >= 8, left = p.slot >= 4, s = left ? - 1: 1
     const local = 600 + (p.slot % 4)*900
     let wall, t, span
-    if (p.slot === 8) {
+    if (p.slot===10 || p.slot===11) {
+      const front=p.slot===10
+      wall=dividers[j][front?0:1]
+      t=420; span=840
+      p.x=center(j)
+      p.z=base(j)+L/2+(front?36:-36)
+      p.a=front?0:Math.PI
+    } else if (p.slot===9) {
+      wall=ends[j].right
+      t=420; span=820
+      p.x=center(j)+780
+      p.z=ends[j].zWall
+      p.a=0
+    } else if (p.slot === 8) {
       wall = rear[j]
-      t = 420
+      const solid=row(j)===0 && j!==rooms-1
+      t = solid ? W/2 : 420
       span = 820
-      p.x = center(j) - 780
+      p.x = center(j) - (solid ? 0 : 780)
       p.z = base(j) + L - (j === rooms - 1 ? 60 : row(j) > 0 ? 55 : 0)
       p.a = Math.PI
     } else if (end) {
@@ -2021,6 +2092,7 @@ function clearLine(X, Z) {
     const j = at(u, v)
     if (j < 0) return false
     const dx = Math.abs(u - center(j)), dz = v - base(j)
+    if (island(j) && dx<420 && Math.abs(dz-1500)<36) return false
     if (dx > 1160 && Math.abs(dz - 1500) > 300 && Math.abs(X - u) > 45) return false
     if ((dz < 55 || dz > L - 55) && dx > door && Math.abs(Z - v) > 55) return false
   }
@@ -2130,7 +2202,7 @@ function draw() {
     if ((p.x-x)*Math.sin(p.a) + (z-p.z)*Math.cos(p.a) <= 0) return
     let dx = p.x - x, dz = z - p.z, d = Math.hypot(dx, dz), angle = Math.abs(wrap(Math.atan2(dx, dz) - a)), score = angle + d * .000115
     if (angle > Math.atan(innerWidth/2/F) + Math.atan(300/d) && score >= best) return
-    if (p.room !== at(x,z) && !clearLine(p.x, p.z)) return
+    if ((p.room !== at(x,z) || island(p.room)) && !clearLine(p.x, p.z)) return
     if (score < best) {
       best = score;
       current = i
@@ -2165,6 +2237,7 @@ function draw() {
   drawMap()
 }
 const speed = $('speed')
+const baseSpeed = 485 * 1.35
 let pace = 1
 speed.oninput = () => {
   pace = Number(speed.value) / 50;
@@ -2198,10 +2271,14 @@ function drawMap() {
     ctx.fillStyle = at(x, z) === j ? '#ad663f': '#30221baa'
     ctx.fillRect(X - W * k / 2, Z, W * k, L * k);
     ctx.strokeRect(X - W * k / 2, Z, W * k, L * k)
+    if (island(j)) {
+      ctx.fillStyle='#e0bf93'
+      ctx.fillRect(X-420*k,Z+1500*k-1,840*k,2)
+    }
     ctx.fillStyle = 'white';
     ctx.font = '12px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(rooms - j, X, Z + L * k / 2 + 4)
+    ctx.fillText(rooms - j, X, Z + L * k / 2 + (island(j)?-3:4))
   }
   ctx.translate(x * k, z * k);
   ctx.rotate(a);
@@ -2331,11 +2408,15 @@ function changeFloor(n, entry = 0) {
   x = Math.floor(entry / deep) * W;
   z = base(rooms - 1 - entry) + L - 580;
   a = pitch = 0;
+  if (Math.floor(entry/deep)===1) { z=base(rooms-1-entry)+580; a=Math.PI }
   focusId = - 1
   current = Math.max(0, photos.findIndex(p => here(p) && p.entry === entry))
   schedule()
 }
 const lift = $('lift')
+const otherPlan=across===3?'2x2':'3x3'
+$('planLink').href='?layout='+otherPlan
+$('planLink').textContent='Open the '+otherPlan.replace('x',' × ')+' layout from the foyer'
 $('directory').onclick = () => {
   stopMotion();
   goal = null
@@ -2365,7 +2446,9 @@ function legal(X, Z) {
   const j = at(X, Z)
   if (j < 0) return false
   const u = X - center(j), v = Z - base(j)
-  if (!compactScreen && Math.abs(u - 470) < 128 && Math.abs(v - 1000) < 310) return false
+  if (island(j)) {
+    if (Math.abs(u)<490 && Math.abs(v-1500)<125) return false
+  } else if (hasBench && Math.abs(u - 470)<128 && Math.abs(v-1000)<310) return false
   if (Math.abs(u) > 780) return beside(j, Math.sign(u)) && Math.abs(v - 1500) < 165
   if (v < 420 && (cell(col(j), row(j) + 1) < 0 || u < - 295)) return false
   if (v < 125 && Math.abs(u) > 295) return false
@@ -2374,40 +2457,77 @@ function legal(X, Z) {
   return true
 }
 
-// Guided walking through the shared aisles
-function navigate(p, d) {
-  const j = p.room, J = at(x, z)
-  route = []
-  const via = (X, Z, A = a) => route.push( {x: X, z: Z, a: A})
-  if (J < 0) {
-    via(0, depth + 220, 0);
-    via(0, depth - 500, 0)
-  }
-  let c = J < 0 ? 0: col(J), r = J < 0 ? 0: row(J)
-  if (J >= 0) {
-    let v = z - base(J)
-    if (x - center(J) > 590 && v >= 680 && v <= 1320) {
-      v = 650;
-      via(x, base(J) + v)
+// Find a walkable route only on a guided approach. The 100-unit lattice
+// includes every doorway. Collapse straight runs before moving the camera.
+function pathTo(X,Z) {
+  const start={x,z}, target={x:X,z:Z}
+  function clear(u,v) {
+    // Reject even a grazing crossing of a bench or display wall.
+    const dx=v.x-u.x, dz=v.z-u.z
+    for(let j=0;j<rooms;j++){
+      const panel=island(j)
+      if(!panel && !hasBench)continue
+      const cx=center(j)+(panel?0:470), cz=base(j)+(panel?1500:1000)
+      const w=panel?490:128, h=panel?125:310
+      if(Math.max(u.x,v.x)<=cx-w || Math.min(u.x,v.x)>=cx+w ||
+         Math.max(u.z,v.z)<=cz-h || Math.min(u.z,v.z)>=cz+h)continue
+      if(!dx || !dz)return false
+      const tx=(cx-u.x)/dx,tz=(cz-u.z)/dz
+      if(Math.abs(tx-tz)<w/Math.abs(dx)+h/Math.abs(dz))return false
     }
-    via(center(J), base(J) + v)
+    const steps=Math.ceil(Math.hypot(v.x-u.x,v.z-u.z)/22)
+    for(let k=1;k<=steps;k++) {
+      if(!legal(u.x+(v.x-u.x)*k/steps,u.z+(v.z-u.z)*k/steps))return false
+    }
+    return true
   }
-  // Cross adjacent columns along a shared row, then approach from the aisle.
-  if (c !== col(j)) {
-    // A partial middle column begins at the far end of the first aisle.
-    r = col(j) > c ? row(j) : r
-    const Z = depth - L * (r + 1) + 1500, A = Math.sign(col(j) - c) * Math.PI / 2
-    via(c * W, Z, A);
-    via(center(j), Z, A)
+  if(clear(start,target))return [target]
+  const step=100, width=across*W/step+1
+  const visited=new Uint8Array(width*(depth/step+26))
+  const queue=[]
+  function offer(X,Z,prev) {
+    const key=(Z/step)*width+(X+W/2)/step
+    if(visited[key] || !legal(X,Z))return
+    const node={x:X,z:Z,prev}
+    if(!clear(prev,node))return
+    visited[key]=1
+    queue.push(node)
   }
-  let X = p.slot === 8 ? p.x : p.x - Math.sin(p.a) * d, Z = p.z + Math.cos(p.a) * d
-  if (p.slot >= 0 && p.slot < 8) {
-    Z = clamp(Z, base(j) + 425, base(j) + L - 425)
+  for(let i=-1;i<=1;i++)for(let k=-1;k<=1;k++)
+    offer((Math.round(x/step)+i)*step,(Math.round(z/step)+k)*step,start)
+  for(let i=0;i<queue.length;i++) {
+    const q=queue[i]
+    if(Math.abs(q.x-X)<=150 && Math.abs(q.z-Z)<=150 && clear(q,target)) {
+      const nodes=[target]
+      for(let n=q;n!==start;n=n.prev)nodes.push(n)
+      const path=[]
+      let cursor=start
+      for(let k=nodes.length-1;k>=0;k--) {
+        while(k>0 && clear(cursor,nodes[k-1]))k--
+        cursor=nodes[k]
+        path.push(cursor)
+      }
+      return path
+    }
+    for(const dir of [-step,step]) {
+      offer(q.x+dir,q.z,q)
+      offer(q.x,q.z+dir,q)
+    }
   }
-  const facing = Math.atan2(p.x-X,Z-p.z)
-  via(center(j), Z, facing);
-  via(X, Z, facing)
-  goal = route.shift();
+  return []
+}
+function navigate(p,d) {
+  const X=p.slot>=0 && p.slot<8 ? p.x-Math.sin(p.a)*d : p.x
+  const Z=clamp(p.z+Math.cos(p.a)*d,base(p.room)+425,base(p.room)+L-425)
+  const points=pathTo(X,Z)
+  let prev={x,z}
+  route=points.map((point,i)=>{
+    const angle=i===points.length-1 ? Math.atan2(p.x-X,Z-p.z)
+      : Math.atan2(point.x-prev.x,prev.z-point.z)
+    prev=point
+    return {x:point.x,z:point.z,a:angle}
+  })
+  goal=route.shift()
   schedule()
 }
 stage.ondblclick = e => {
@@ -2464,13 +2584,13 @@ function tick(now) {
   }
   then = now
   if (looking()) {
-    a = wrap(a + lookPad.x * dt * 2.3)
-    const nextPitch = clamp(pitch + lookPad.y * dt * 1.55, -maxPitch, maxPitch)
+    a = wrap(a + lookPad.x * dt * 1.84)
+    const nextPitch = clamp(pitch + lookPad.y * dt * .62, -maxPitch, maxPitch)
     if (nextPitch !== pitch || lookPad.x) schedule()
     pitch = nextPitch
   }
   if (walking() || Math.hypot(forward, strafe) > .5) {
-    const f = keys.has('w') - keys.has('s') + movePad.y, s = keys.has('d') - keys.has('a') + movePad.x, speed = 485 * pace / Math.max(1, Math.hypot(f, s))
+    const f = keys.has('w') - keys.has('s') + movePad.y, s = keys.has('d') - keys.has('a') + movePad.x, speed = baseSpeed * pace / Math.max(1, Math.hypot(f, s))
     let k = reduced.matches ? 1: 1 - Math.exp( - dt * (walking() ? 9: 14))
     forward += (speed * f - forward) * k;
     strafe += (speed * s - strafe) * k
@@ -2478,7 +2598,7 @@ function tick(now) {
     walk(forward * dt, strafe * dt)
     const step = Math.hypot(X - x, Z - z);
     phase += step / 24
-    bob = reduced.matches ? 0: Math.sin(phase) * 3 * Math.min(1, step / Math.max(.01, dt * 485))
+    bob = reduced.matches ? 0: Math.sin(phase) * 3 * Math.min(1, step / Math.max(.01, dt * baseSpeed))
   } else bob = 0
   if (goal) {
     let d = Math.hypot(goal.x - x, goal.z - z), k = reduced.matches ? 1: Math.min(1, dt * (goal.quick ? 6000: 1850) / Math.max(d, 1), 1 - Math.exp( - dt * (goal.quick ? 13: 6)))
@@ -2535,8 +2655,8 @@ window.onpointermove = e => {
   moved = true;
   smoothing = true
   a = wrap(a + dx * .004)
-  if (e.shiftKey) walk(-dy * 2 * pace)
-  else pitch = clamp(pitch - dy*.004,-maxPitch,maxPitch)
+  if (e.shiftKey) walk(-dy * 2.7 * pace)
+  else pitch = clamp(pitch - dy*.002,-maxPitch,maxPitch)
   schedule()
   drag[0] = e.clientX; drag[1] = e.clientY
 }
@@ -2551,7 +2671,7 @@ stage.onwheel = e => {
   if (!e.ctrlKey) {
     if (e.deltaX) smoothing = true
     a += e.deltaX * .002;
-    walk( - clamp(e.deltaY, - 100, 100) * pace)
+    walk( - clamp(e.deltaY, - 100, 100) * 1.35 * pace)
   }
 }
 let token = 0, origin, shortVisit = false
@@ -2790,15 +2910,15 @@ function linkedPhoto() {
   }
 }
 // AVIF compatibility check uses a photo already included in this file.
-const probe = compactScreen ? big : new Image()
-probe.onerror = () => {
-  const warning = document.createElement('div')
-  warning.style.cssText = 'position:fixed;top:0;left:0;right:0;padding:16px;background:#24211c;color:white;z-index:500'
-  warning.textContent = 'This exhibition needs AVIF support. Open in a recent browser or ask for the JPEG master.'
-  document.body.append(warning)
-}
-if(!compactScreen) probe.src = url(photos.find(p=>url(p,1560).startsWith('data:image/avif')),1560)
-window.onhashchange = linkedPhoto
+  const probe = compactScreen ? big : new Image()
+  probe.onerror = () => {
+    const warning = document.createElement('div')
+    warning.style.cssText = 'position:fixed;top:0;left:0;right:0;padding:16px;background:#24211c;color:white;z-index:500'
+    warning.textContent = 'This exhibition needs AVIF support. Open in a recent browser or ask for the JPEG master.'
+    document.body.append(warning)
+  }
+  if(!compactScreen) probe.src = url(photos.find(p=>url(p,1560).startsWith('data:image/avif')),1560)
+  window.onhashchange = linkedPhoto
 linkedPhoto()
 
 </script>
