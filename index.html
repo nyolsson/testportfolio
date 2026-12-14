@@ -42,7 +42,7 @@
       background: #a79c8b;
     }
 
-    #world,.wall {
+    #world {
       transform-style: preserve-3d;
     }
 
@@ -53,7 +53,10 @@
       top: 50%;
     }
 
+    /* Keep wall art in the same compositing plane at every distance. */
     .plane {
+      transform-style: flat;
+      -webkit-backface-visibility: hidden;
       position: absolute;
       backface-visibility: hidden;
     }
@@ -1037,34 +1040,7 @@
     .compact .wall { transform-style:flat }
     .compact .boundary { box-shadow:none }
 
-    /* LOD Tier 0: Near (< 2800px) — full 3D depth, shadows, and crisp borders */
-    .lod-near {
-      visibility: visible;
-      will-change: transform;
-    }
-
-    /* LOD Tier 1: Mid (2800px – 6000px) — flatten nested 3D transforms, trim heavy shadows */
-    .lod-mid {
-      visibility: visible;
-      transform-style: flat !important;
-      box-shadow: none !important;
-    }
-
-    /* LOD Tier 2: Far (> 6000px, back walls) — lightweight silhouette, no expensive filters/shadows */
-    .lod-far {
-      visibility: visible;
-      transform-style: flat !important;
-      box-shadow: none !important;
-      filter: none !important;
-      backface-visibility: hidden;
-    }
-
-    /* Outside frustum: hide without triggering layout reflow */
-    .lod-culled {
-      visibility: hidden;
-      pointer-events: none;
-    }
-  </style>
+    </style>
 </head>
 <body>
   <div id="stage">
@@ -1317,54 +1293,50 @@ function beside(j, s) {
 const here = p => p.levelIndex === floorNo
 let x = 0, z = depth + 2130, a = 0, current = 0, goal = null, F, drag, raf, then = 0, keys = new Set(), fallback = !CSS.supports('transform-style', 'preserve-3d')
 
-// Distance-based LOD and frustum culling without cutting off rear walls.
-const bounds = [];
-let viewAngle = NaN;
-
+// Test the static plane bounds against the four sides of the camera frustum.
+// Project the actual pitch, including the part behind us when looking straight up.
+const bounds = []
+const sides = Array.from({length:4},()=>new Float64Array(6))
+let viewPitch = 0, viewAngle = NaN, viewX, viewZ, viewF, viewWidth, viewHeight
+function setSide(out,x,y,z) {
+  out[0]=x; out[1]=y; out[2]=z
+  out[3]=Math.abs(x); out[4]=Math.abs(y); out[5]=Math.abs(z)
+}
 function trimScene(yaw) {
-  const maxDrawDist = depth + 3000; // Full gallery depth + foyer margin on both desktop and mobile
-
+  if (Math.abs(pitch-viewPitch) < .025 && F === viewF && innerWidth === viewWidth &&
+      innerHeight === viewHeight && Math.abs(yaw-viewAngle) < .035 &&
+      Math.abs(x-viewX)+Math.abs(z-viewZ) < 40) return
+  viewPitch = pitch
+  viewAngle = yaw
+  viewX = x
+  viewZ = z
+  viewF = F
+  viewWidth = innerWidth
+  viewHeight = innerHeight
+  const sy = Math.sin(yaw), cy = Math.cos(yaw)
+  const sp = Math.sin(pitch), cp = Math.cos(pitch)
+  const wide = innerWidth/(2*F)+.18, high = innerHeight/(2*F)+.18
+  setSide(sides[0], sy*cp*wide+cy, -sp*wide, -cy*cp*wide+sy)
+  setSide(sides[1], sy*cp*wide-cy, -sp*wide, -cy*cp*wide-sy)
+  setSide(sides[2], sy*(cp*high+sp), -sp*high+cp, -cy*(cp*high+sp))
+  setSide(sides[3], sy*(cp*high-sp), -sp*high-cp, -cy*(cp*high-sp))
   for (const b of bounds) {
-    const dx = b.x - x;
-    const dz = b.z - z;
-    const dist = Math.hypot(dx, dz);
-
-    // Back-face & lateral/depth frustum check without cutting off rear walls
-    const behindCamera = b.nx * dx + b.nz * dz > 50;
-    const outOfRange =
-      Math.abs(dx) > b.w + maxDrawDist ||
-      Math.abs(dz) > b.d + maxDrawDist ||
-      (z > depth + 300 && b.x - b.w > 1300);
-
-    const outside = behindCamera || outOfRange;
-    const cl = b.node.classList;
-
-    if (outside) {
-      cl.add('lod-culled');
-      cl.remove('lod-near', 'lod-mid', 'lod-far');
-      continue;
+    const dx = b.x-x, dy = b.y+bob, dz = b.z-z
+    // Keep nearby geometry mounted through doorways and rapid turns.
+    const pad = b.hidden ? 360 : 720
+    let outside = false
+    for (let i=0; !outside && i<4; i++) {
+      const n = sides[i]
+      const far = n[0]*dx+n[1]*dy+n[2]*dz + n[3]*b.w + n[4]*b.h + n[5]*b.d
+      if (far < -pad) { outside = true; break }
     }
-
-    cl.remove('lod-culled');
-    // Reset display in case an earlier build set display: none
-    if (b.node.style.display === 'none') {
-      b.node.style.display = '';
-    }
-
-    if (dist < 3200) {
-      cl.add('lod-near');
-      cl.remove('lod-mid', 'lod-far');
-    } else if (dist < 6000) {
-      cl.add('lod-mid');
-      cl.remove('lod-near', 'lod-far');
-    } else {
-      cl.add('lod-far');
-      cl.remove('lod-near', 'lod-mid');
+    if (outside !== b.hidden) {
+      b.hidden = outside
+      b.node.style.visibility = outside ? 'hidden' : ''
     }
   }
 }
 
-// World geometry and room-local coordinates
 function plane(cls, w, h, X, Y, Z, r) {
   let el = document.createElement('div');
   el.className = 'plane ' + cls
