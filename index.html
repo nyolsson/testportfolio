@@ -1902,8 +1902,8 @@ function frame(now) {
   then = now;
   if (entrance) stepEntrance(now);
   if (look?.pad) {
-    yaw += look.s * dt * 2.15;
-    pitch = Math.max(-1.3, Math.min(1.3, pitch + look.f * dt * 1.3));
+    yaw += look.s * dt * 1.72;
+    pitch = Math.max(-1.3, Math.min(1.3, pitch + look.f * dt * 1.17));
   }
   const f = keys.has('w') - keys.has('s') + (stick?.f || 0);
   const s = keys.has('d') - keys.has('a') + (stick?.s || 0);
