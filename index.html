@@ -172,6 +172,23 @@ header .round:hover,header .pill:hover {
   box-shadow: 0 1px #ffffff25;
   text-align: center;
 }
+#hint kbd {
+  transition: background .12s, color .12s;
+}
+#hint kbd.pressed {
+  background: #f3f2ef;
+  color: #232426;
+}
+#hint .mouse.pressed svg {
+  color: #ffdea6;
+}
+#hint .mouse.pressed path:last-child {
+  fill: #ffdea6;
+  stroke: #ffdea6;
+}
+@media (prefers-reduced-motion: reduce) {
+  #hint kbd { transition: none; }
+}
 #hint .keys kbd {
   padding: 0;
 }
@@ -320,7 +337,7 @@ dialog::backdrop {
   padding: 12px 22px;
   z-index: 1;
 }
-#indexHeading,#list h3,.entry > div {
+#indexHeading,#list h3,.entry > div,#caption {
   font: 600 clamp(15px,4vw,18px)/1.3 Arial,sans-serif;
   letter-spacing: .065em;
   text-transform: uppercase;
@@ -381,9 +398,9 @@ dialog::backdrop {
   padding: 14px 24px;
 }
 #caption {
-  font: 23px Georgia,serif;
+  min-width: 0;
   text-align: center;
-  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 #stage {
   overflow: auto;
@@ -477,15 +494,15 @@ dialog::backdrop {
   #viewer .row {
     padding: 12px;
   }
-  #caption {
-    font-size: 18px;
-  }
   #res {
     position: static;
   }
   #viewer .bottom {
     gap: 10px;
   }
+}
+@media (max-width: 340px) {
+  #caption { font-size: 14px; }
 }
 @media(max-width:380px){#res,.longTitle {
   display: none;
@@ -991,17 +1008,36 @@ dialog::backdrop {
 }
     #guide.entering {
       pointer-events: none;
-      animation: enterGallery .85s cubic-bezier(.52,0,.85,.5) both;
+      animation: enterGallery 1.32s cubic-bezier(.5,0,.76,.52) both,
+                 revealGallery .92s .4s ease-in both;
     }
     #guide.entering::backdrop {
       animation: revealGallery 1s .15s cubic-bezier(.48,0,.7,1) both;
     }
-    .arriving header,.arriving footer {
+    .arriving header button:not(#help),.arriving footer {
       animation: revealGallery .4s 1.25s ease-in reverse both;
     }
+    .arriving #help {
+      position: relative;
+      animation: revealGallery .24s 1.08s ease-in reverse both;
+    }
+    .arriving #help::after {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border: 1px solid currentColor;
+      border-radius: inherit;
+      pointer-events: none;
+      animation: helpCue .45s 1.2s ease-out both;
+    }
     @keyframes enterGallery {
-      from { opacity: 1; transform: scale(1); }
-      to { opacity: 0; transform: scale(1.075); }
+      from { transform: scale(1); }
+      to { transform: scale(0); }
+    }
+    @keyframes helpCue {
+      from { transform: scale(.96); opacity: 0; }
+      25% { opacity: .85; }
+      to { transform: scale(1.46); opacity: 0; }
     }
     @keyframes revealGallery {
       from { opacity: 1; }
@@ -1603,6 +1639,13 @@ function clear(X, Z) {
 }
 
 const keys = new Set();
+const keyHints = new Map(Array.from(document.querySelectorAll('#hint kbd'),
+  cap => [cap.textContent.toLowerCase(), cap]));
+const mouseHint = document.querySelector('#hint .mouse');
+function showPressedKey(e, pressed) {
+  const key = e.code === 'Space' || e.key === ' ' ? 'space' : e.key.toLowerCase();
+  keyHints.get(key)?.classList.toggle('pressed', pressed);
+}
 const speed = document.querySelector('#speed'), rate = document.querySelector('#rate');
 let walkSpeed;
 
@@ -1921,6 +1964,7 @@ function frame(now) {
 }
 window.onkeydown = (e)=>{
   if (e.ctrlKey || e.metaKey || e.altKey || shortcuts(e)) return;
+  if (!e.repeat) showPressedKey(e, true);
   if (e.key.toLowerCase() === 'r') {
     route = [];
     pitch = yaw = 0;
@@ -1940,6 +1984,7 @@ window.onkeydown = (e)=>{
   schedule();
 };
 window.onkeyup = (e)=>{
+  showPressedKey(e, false);
   if (keys.delete(e.key.toLowerCase()) && /^[wasd]$/i.test(e.key)) schedule();
   if (e.key === 'Shift') updatePace();
 };
@@ -1956,6 +2001,8 @@ function padPosition(node, touch) {
 function stopInput() {
   lastTap = null;
   keys.clear();
+  for (const cap of keyHints.values()) cap.classList.remove('pressed');
+  mouseHint.classList.remove('pressed');
   route = [];
   stick = look = jumpStart = null;
   $('stick').hidden = $('lookStick').hidden = true;
@@ -1969,6 +2016,7 @@ view.onpointerdown = (e)=>{
   const move = touch && joysticks && e.clientX < innerWidth / 2;
   if (move ? stick : look) return;
   view.setPointerCapture(e.pointerId);
+  if (!touch) mouseHint.classList.add('pressed');
   const p = {
     id: e.pointerId,
     startX: e.clientX,
@@ -2018,6 +2066,7 @@ function release(e) {
     $('stick').hidden = true;
   } else {
     look = null;
+    mouseHint.classList.remove('pressed');
     $('lookStick').hidden = true;
   }
   view.style.cursor = 'grab';
@@ -3811,7 +3860,10 @@ function draw(eyeHeight) {
   map();
   render(eyeHeight);
 }
-window.onresize = schedule;
+window.onresize = ()=>{
+  if (entrance?.start) aimGuideAtHelp();
+  schedule();
+};
 document.onvisibilitychange = ()=>{
   if (document.hidden) stopInput();
   else schedule();
@@ -3847,12 +3899,22 @@ function showGuide(welcome = false, touch = primaryTouch()) {
   guide.scrollTop = 0;
 }
 $('help').onclick = (e)=>showGuide(false, e.pointerType === 'touch' || primaryTouch());
+// Anchor the shrinking splash to the actual button, including safe-area insets.
+// The fixed dialog's layout offsets stay stable as its transform animates.
+function aimGuideAtHelp() {
+  const button = $('help').getBoundingClientRect();
+  const x = button.left + button.width / 2 - guide.offsetLeft;
+  const y = button.top + button.height / 2 - guide.offsetTop;
+  guide.style.transformOrigin = x + 'px ' + y + 'px';
+}
+
 // The opening dolly ends at the normal foyer position. Help never moves the camera.
 function finishEntrance() {
   if (!entrance) return;
   z = entrance.endZ;
   entrance = null;
   guide.classList.remove('entering');
+  guide.style.transformOrigin = '';
   document.body.classList.remove('arriving');
   schedule();
 }
@@ -3866,6 +3928,7 @@ function stepEntrance(now) {
   if (!entrance.start) {
     if (render.ready && !render.ready()) return;
     entrance.start = now;
+    aimGuideAtHelp();
     guide.classList.add('entering');
     document.body.classList.add('arriving');
   }
