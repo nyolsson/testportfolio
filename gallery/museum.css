@@ -1,0 +1,1507 @@
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none!important;
+}
+body {
+  margin: 0;
+  background: #17181a;
+  overflow: hidden;
+  font: 14px Arial,sans-serif;
+  color: #fafafa;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  background: none;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  touch-action: manipulation;
+}
+button:focus-visible,summary:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#view:focus { outline: none; }
+#view:active {
+  cursor: grabbing;
+}
+header,footer {
+  position: fixed;
+  left: max(20px,env(safe-area-inset-left));
+  right: max(20px,env(safe-area-inset-right));
+  pointer-events: none;
+}
+header,.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+header {
+  top: max(18px,env(safe-area-inset-top));
+  left: auto;
+}
+footer {
+  --controls-scale: .87;
+  bottom: max(18px,env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+header button {
+  pointer-events: auto;
+}
+.round,.pill {
+  height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #ffffff66;
+  border-radius: 40px;
+  white-space: nowrap;
+}
+.round {
+  font: 21px/1 Arial;
+}
+.pill {
+  padding: 0 18px;
+}
+.round:hover,.pill:hover {
+  background: #fcfcfc;
+  color: #191919;
+}
+header button,#walkControls {
+  background: rgba(35,36,38,.69);
+  color: #f3f2ef;
+  backdrop-filter: blur(14px) saturate(.68);
+  -webkit-backdrop-filter: blur(14px) saturate(.68);
+  border: 1px solid #ffffff2b;
+  box-shadow: 0 2px 10px #1013170d;
+}
+header .round:hover,header .pill:hover {
+  background: rgba(38,39,42,.8);
+  border-color: #ffffff55;
+  color: white;
+}
+#stickToggle[aria-pressed="false"] svg {
+  opacity: .48;
+}
+#walkControls {
+  border-radius: 13px;
+  transform: scale(var(--controls-scale));
+  transform-origin: bottom left;
+  width: min(334px,100%);
+  --inset: 14px;
+}
+#walkControls #pace {
+  margin-inline: var(--inset);
+}
+#hint {
+  display: grid;
+  grid-template-columns: repeat(9,minmax(0,1fr));
+  align-items: center;
+  padding-top: 11px;
+  font: 12px/1.4 Arial,sans-serif;
+}
+#hint::after {
+  content: "";
+  grid-column: 1 / -1;
+  margin: 10px var(--inset) 0;
+  border-bottom: 1px solid #ffffff2e;
+}
+#hint .walk {
+  grid-column: 1 / 4;
+  grid-row: 1 / 3;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  border-right: 1px solid #ffffff2e;
+}
+#hint .keys {
+  display: grid;
+  grid-template-columns: repeat(3,21px);
+  gap: 3px;
+}
+#hint .keys kbd:first-child {
+  grid-column: 2;
+}
+#hint .keys kbd:nth-child(2) {
+  grid-column: 1;
+}
+#hint .bindings,#hint .binding,#hint .mouse {
+  display: flex;
+  align-items: center;
+}
+#hint .bindings,#hint .mouse {
+  grid-column: 4 / -1;
+  justify-content: center;
+}
+#hint .bindings {
+  gap: 18px;
+}
+#hint .binding {
+  gap: 6px;
+}
+#hint kbd {
+  border: 1px solid #ffffff4a;
+  border-radius: 5px;
+  padding: 0 5px;
+  font: 600 11px/19px Arial,sans-serif;
+  background: #ffffff0e;
+  box-shadow: 0 1px #ffffff25;
+  text-align: center;
+}
+#hint kbd {
+  transition: background .12s, color .12s;
+}
+#hint kbd.pressed {
+  background: #f3f2ef;
+  color: #232426;
+}
+#hint .mouse.pressed svg {
+  color: #ffdea6;
+}
+#hint .mouse.pressed path:last-child {
+  fill: #ffdea6;
+  stroke: #ffdea6;
+}
+.motion-off #hint kbd { transition: none; }
+#hint .keys kbd {
+  padding: 0;
+}
+#hint .mouse {
+  gap: 8px;
+}
+#hint .mouse svg {
+  flex: none;
+}
+footer #pace {
+  font: 12px Arial,sans-serif;
+}
+footer #speed {
+  min-width: 48px;
+  flex: 1;
+  --track: linear-gradient(90deg,#eeede9 var(--fill),#ffffff45 var(--fill));
+}
+@media (max-width: 370px) {
+  #walkControls { --inset: 9px; }
+  #hint .bindings { gap: 10px; }
+  #hint .binding { gap: 4px; }
+  #hint kbd { padding-inline: 3px; font-size: 10px; }
+}
+#pace {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+#speed {
+  width: 122px;
+  height: 44px;
+  cursor: pointer;
+  touch-action: none;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  accent-color: white;
+  --track: linear-gradient(90deg,#fff var(--fill),#747579 var(--fill));
+}
+#speed:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+#speed::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 3px;
+  background: var(--track);
+}
+#speed::-moz-range-track {
+  height: 4px;
+  border-radius: 3px;
+  background: var(--track);
+}
+#speed::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px #0004;
+}
+#speed::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+#rate {
+  min-width: 4.5ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* The plan and heading share one scale. Labels and hit padding stay legible
+   at the smallest size, and hovering never moves a destination. */
+#plan {
+  --plan-width: clamp(62px, 9.2vh, 74px);
+  --plan-scale: .65;
+  --brass: #f5c987;
+  position: absolute;
+  bottom: 4px;
+  right: 2px;
+  width: calc(var(--plan-width) * var(--plan-scale));
+  color: #fff9ee;
+  opacity: .93;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#mapDrawing {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  opacity: .64;
+  filter: drop-shadow(0 1px 1px #100d0bcc) drop-shadow(0 0 3px #15130e66);
+}
+#mapDrawing polygon { fill: #151616; fill-opacity: .34; }
+#mapDrawing .here { fill: var(--brass); fill-opacity: .29; }
+#mapDrawing .pointed { fill: currentColor; fill-opacity: .32; }
+#mapDrawing .here.pointed { fill: var(--brass); fill-opacity: .48; }
+#mapDrawing circle { fill: currentColor; fill-opacity: .58; }
+#mapDrawing polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: calc(1px * var(--plan-scale));
+  vector-effect: non-scaling-stroke;
+  stroke-opacity: .88;
+  stroke-linecap: square;
+}
+#mapDrawing path {
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#compass {
+  position: absolute;
+  width: calc(18px * var(--plan-scale));
+  height: calc(18px * var(--plan-scale));
+  overflow: visible;
+  color: var(--brass);
+  filter: drop-shadow(0 1px 2px #120c07c2);
+  pointer-events: none;
+  will-change: transform;
+}
+#plan button {
+  position: absolute;
+  pointer-events: auto;
+}
+#plan button::after {
+  content: "";
+  position: absolute;
+  inset: 0 -7px 0 -8px;
+}
+#plan [data-room="0"]::after { top: -6px; }
+#plan [data-room="1"]::after { right: 0; }
+#plan [data-room="3"]::after { inset: 0 -15px -11px -8px; }
+#plan [data-room="4"]::after { inset: 0 -11px 0 -2px; }
+#mapLocation, #mapHint {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  right: 0;
+  width: max-content;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: .025em;
+  text-shadow: 0 1px 2px #060504e0, 0 1px 6px #110e0bd9;
+}
+#mapLocation { opacity: 0; }
+#mapLocation.arrival { opacity: 1; }
+#plan:has(#mapHint:not([hidden])) #mapLocation { visibility: hidden; }
+#plan:focus-within, #plan:has(:focus-visible) #mapDrawing { opacity: 1; }
+@media (hover: hover) {
+  #plan:hover, #plan:hover #mapDrawing { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.motion-off) :is(#plan,#mapDrawing) { transition: opacity .15s; }
+  html:not(.motion-off) #mapDrawing polygon { transition: fill-opacity .14s; }
+  html:not(.motion-off) #mapLocation:not(.arrival) { transition: opacity .22s; }
+}
+@media (min-width: 761px) and (pointer: fine) {
+  /* The controls set the footer height, then scale from its bottom edge.
+     Match their visible top and let the SVG viewBox determine the width. */
+  #plan {
+    --plan-scale: 1;
+    top: calc(100% * (1 - var(--controls-scale)));
+    width: auto;
+  }
+  #mapDrawing { height: 100%; width: auto; }
+  @media (max-height: 480px) {
+    #plan { --plan-scale: .65; }
+  }
+}
+@media (pointer: coarse) {
+  #plan { --plan-width: 78px; }
+  #plan [data-room="0"]::after { inset: -14px -12px 0 -14px; }
+  #plan [data-room="1"]::after { inset: 0 0 0 -14px; }
+  #plan [data-room="2"]::after { inset: 0 -12px 0 -14px; }
+  #plan [data-room="3"]::after { inset: 0 -20px -14px -14px; }
+  #plan [data-room="4"]::after { inset: 0 -13px 0 -5px; }
+}
+dialog {
+  margin: auto;
+  border: 0;
+  background: #111113;
+  color: white;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: #000;
+}
+#index,#viewer {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  height: 100dvh;
+}
+#index {
+  overflow: auto;
+}
+.indexBar {
+  background: #111113f2;
+  position: sticky;
+  top: 0;
+  padding: 12px 22px;
+  z-index: 1;
+}
+#indexHeading,#list h3,.entry > div,#caption {
+  font: 600 clamp(15px,4vw,18px)/1.3 Arial,sans-serif;
+  letter-spacing: .065em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+#indexHeading {
+  font-size: clamp(14px,3.6vw,24px);
+  color: #f5f5f5;
+  margin: 0;
+}
+#list {
+  max-width: 920px;
+  margin: auto;
+  padding: 0 18px 48px;
+}
+#list h3 {
+  font-size: clamp(19px,4.8vw,22px);
+  margin: 32px 0 14px;
+}
+.entry {
+  border-top: 1px solid #ffffff30;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 3%;
+  padding: 9px 6px;
+}
+.entry:hover,.entry:focus-visible {
+  background: #ffffff0e;
+}
+.entry small,#res {
+  font: 12px/1.3 Arial,sans-serif;
+  letter-spacing: 1px;
+  color: #c3c3c9;
+  font-variant-numeric: tabular-nums;
+}
+.thumb {
+  width: 90px;
+  height: 90px;
+  object-fit: contain;
+}
+.entry span {
+  display: block;
+  font: 11px/1.5 Arial,sans-serif;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #c6c7cd;
+  margin-top: 5px;
+}
+#viewer[open] {
+  display: grid;
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: auto;
+  height: auto;
+  max-height: none;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto minmax(0,1fr) auto;
+  background: #070707;
+  overflow: hidden;
+}
+#viewer .row {
+  padding: 14px 24px;
+}
+#caption {
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#stage {
+  overflow: auto;
+  display: flex;
+  overscroll-behavior: contain;
+}
+#big {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  margin: auto;
+  cursor: zoom-in;
+  touch-action: pan-y pinch-zoom;
+}
+#stage.zoom #big {
+  width: auto;
+  height: auto;
+  flex: none;
+  cursor: zoom-out;
+  touch-action: auto;
+}
+#play {
+  min-width: 92px;
+}
+#viewer .bottom {
+  justify-content: center;
+  gap: 20px;
+}
+#res {
+  position: absolute;
+  right: 24px;
+}
+@media(max-width:760px){
+  footer {
+    left: 12px;
+    right: 12px;
+  }
+  header {
+    top: max(12px,env(safe-area-inset-top));
+    right: 12px;
+  }
+  footer {
+    bottom: max(10px,env(safe-area-inset-bottom));
+    justify-content: center;
+  }
+  #walkControls {
+    transform-origin: bottom center;
+  }
+  .indexBar {
+    padding: 10px;
+    gap: 8px;
+  }
+  .indexBar .row {
+    gap: 8px;
+  }
+  .pill {
+    padding: 0 14px;
+  }
+  .indexBar .pill {
+    font-size: 13px;
+    padding: 0 11px;
+  }
+  #list h3 {
+    margin: 21px 0 11px;
+  }
+  #list {
+    padding-inline: 12px;
+  }
+  .entry {
+    padding: 8px 0;
+    gap: 11px;
+  }
+  .thumb {
+    width: clamp(55px,18vw,83px);
+    height: 77px;
+  }
+  .entry span {
+    font-size: 10px;
+  }
+  #viewer .row {
+    padding: 12px;
+  }
+  #res {
+    position: static;
+  }
+  #viewer .bottom {
+    gap: 10px;
+  }
+}
+@media (max-width: 340px) {
+  #caption { font-size: 14px; }
+}
+@media(max-width:380px){#res,.longTitle {
+  display: none;
+}}
+/* Short screens need the full height of the frame. Keep both rails
+   equal so changing the title or zoom state never shifts the print. */
+@media (orientation: landscape) and (max-height: 540px) {
+  #viewer[open] {
+    --rail: clamp(80px, 12vw, 108px);
+    grid-template-columns: var(--rail) minmax(0,1fr) var(--rail);
+    grid-template-rows: minmax(0,1fr);
+  }
+  #viewer .row {
+    flex-direction: column;
+    padding: 8px 4px;
+    gap: 6px;
+    min-height: 0;
+    overflow: auto;
+  }
+  #viewer .bottom { justify-content: safe center; }
+  #viewer button { flex: none; }
+  #viewer .pill {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    font-size: 12px;
+  }
+  #caption {
+    font-size: clamp(10px,1.4vw,13px);
+    letter-spacing: .015em;
+    line-height: 1.45;
+    overflow: auto;
+  }
+  #res { position: static; margin-top: 6px; }
+}
+@media(max-height:480px){#hint .walk,#hint .bindings {
+  display: none;
+}#hint {
+  padding-top: 5px;
+}#hint .mouse {
+  grid-column: 1 / -1;
+}#hint::after {
+  margin-top: 5px;
+}footer {
+  bottom: 6px;
+}footer #speed {
+  height: 31px;
+}}
+#touchHint { display: none; }
+@media (pointer: coarse) {
+  #hint { display: none; }
+  footer { justify-content: space-between; }
+  #walkControls {
+    /* 13% smaller than the desktop panel's .87 scale. */
+    transform: scale(.757);
+    transform-origin: bottom left;
+    transition: opacity .26s ease-out;
+  }
+  #walkControls.moving { opacity: 0; transition-duration: .16s; }
+  #walkControls.moving #pace { pointer-events: none; }
+  .motion-off #walkControls { transition: none; }
+  #touchHint {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-inline: var(--inset);
+    padding-block: 9px;
+    border-bottom: 1px solid #ffffff35;
+    font: 13px/1.25 Arial,sans-serif;
+    color: #e6e5e2;
+    pointer-events: none;
+  }
+  #touchHint div { display: flex; align-items: center; gap: 8px; }
+  #touchHint b { display: block; color: #fff; }
+  #touchHint svg {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    color: #f0c789;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+@media (pointer: coarse) and (max-width: 760px) {
+  #walkControls { max-width: calc((100% - 96px) / .757); }
+}
+@media (pointer: coarse) and (max-width: 359px) {
+  #touchHint div { gap: 4px; }
+}
+@media (pointer: coarse) and (prefers-reduced-motion: reduce) {
+  #walkControls { transition: none; }
+}
+    /* Only the splash and reopened visitor guide use the system typeface. */
+    #guide {
+      --ink: #f6f5f2;
+      --accent: #e7e6e3;
+      --copy: #d7d6d3;
+      --subtle: #bcbdbf;
+      --line: #454545;
+      --guide-font: -apple-system,BlinkMacSystemFont,system-ui,"Helvetica Neue",sans-serif;
+      color-scheme: dark;
+      font-optical-sizing: auto;
+      width: 974px;
+      max-width: calc(100vw - 44px);
+      max-height: calc(100dvh - 40px);
+      padding: 0;
+      border: 0;
+      background: #000;
+      color: var(--ink);
+      overflow: auto;
+      overscroll-behavior: contain;
+      font: 400 15px/1.42 var(--guide-font);
+      letter-spacing: -.012em;
+    }
+    #guide::backdrop {
+      background: #000;
+    }
+    #guide :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+    #guide .guideSpread {
+      display: grid;
+      grid-template-columns: 39% minmax(0,1fr);
+    }
+    #guide #guidePlate {
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    #guide #guidePrint {
+      display: block;
+      width: 100%;
+      aspect-ratio: 2/3;
+      object-fit: contain;
+    }
+    #guide #guidePlate figcaption {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-top: 14px;
+      color: var(--copy);
+    }
+    #guide #guidePlate strong {
+      font: 550 15px/1.3 var(--guide-font);
+      letter-spacing: -.025em;
+    }
+    #guide #plateRoom {
+      font: 500 13px/1.3 var(--guide-font);
+      color: var(--subtle);
+    }
+    #guide .guidePage {
+      padding: 28px 40px 22px;
+      min-width: 0;
+    }
+    #guide .guideHead {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font: 550 15px/1.3 var(--guide-font);
+      letter-spacing: -.025em;
+      color: var(--accent);
+    }
+    #guide #closeGuide {
+      margin: -9px -12px -9px auto;
+      width: 44px;
+      height: 44px;
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+    }
+    #guide #guideTitle {
+      margin: 14px 0;
+      font: 650 37px/1.1 var(--guide-font);
+      letter-spacing: -.042em;
+      text-wrap: balance;
+    }
+    #guide .lesson {
+      display: grid;
+      grid-template-columns: 86px 1fr;
+      gap: 18px;
+      align-items: center;
+      padding: 9px 0;
+      color: var(--copy);
+      text-wrap: pretty;
+    }
+    #guide .lesson h3 {
+      margin: 0 0 2px;
+      color: var(--ink);
+      font: 620 16px/1.26 var(--guide-font);
+      letter-spacing: -.025em;
+    }
+    #guide .diagram {
+      color: var(--accent);
+      justify-self: center;
+      width: 68px;
+      stroke-width: 1.6;
+      stroke: var(--accent);
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    #guide kbd {
+      justify-self: center;
+      padding: 0 13px;
+      font: 600 13px/25px var(--guide-font);
+      color: var(--accent);
+      border: 1px solid #aaa;
+      border-radius: 5px;
+      box-shadow: 0 1.5px 0 #828282;
+    }
+    #guide .keyGroup {
+      display: grid;
+      grid-template-columns: repeat(3,1fr);
+      gap: 4px 3px;
+    }
+    #guide .keyGroup kbd:first-child {
+      grid-column: 2;
+    }
+    #guide .keyGroup kbd:nth-child(2) {
+      grid-column: 1;
+    }
+    #guide .keyGroup kbd {
+      padding: 0;
+      text-align: center;
+      width: 25px;
+      font-size: 12px;
+      line-height: 22px;
+    }
+    #guide .guideTools {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      align-items: center;
+    }
+    #guide .guideTools {
+      border-block: 1px solid var(--line);
+      margin-top: 9px;
+      padding: 9px 0;
+    }
+    #guide #guidePace {
+      flex: 1;
+    }
+    #guide #pace {
+      margin: 0;
+      border: 0;
+      background: none;
+      padding: 0;
+      color: var(--ink);
+      text-shadow: none;
+      transform: none;
+      position: static;
+      font: 600 14px var(--guide-font);
+      gap: 12px;
+      box-shadow: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    #guide #speed {
+      min-width: 72px;
+      height: 28px;
+      flex: 1;
+      accent-color: var(--ink);
+      cursor: pointer;
+    }
+    #guide #rate {
+      color: var(--accent);
+    }
+    #guide #moreGuide {
+      color: var(--copy);
+      font-size: 14px;
+    }
+    #guide #moreGuide summary {
+      cursor: pointer;
+      padding: 12px 0;
+      font-size: 14px;
+      width: fit-content;
+    }
+    #guide #moreGuide p {
+      margin: 0 0 10px;
+    }
+    #guide .motionSetting {
+      float: right;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      color: var(--copy);
+      font-size: 14px;
+      cursor: pointer;
+    }
+    #guide #motionEffects {
+      -webkit-appearance: none;
+      appearance: none;
+      margin: 0;
+      padding: 3px;
+      width: 38px;
+      height: 22px;
+      border: 0;
+      border-radius: 20px;
+      background: #626262;
+      cursor: pointer;
+    }
+    #guide #motionEffects::before {
+      content: "";
+      display: block;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--ink);
+    }
+    #guide #motionEffects:checked { background: var(--ink); }
+    #guide #motionEffects:checked::before {
+      transform: translateX(16px);
+      background: #171717;
+    }
+    #guide #stickSetting {
+      font: 500 13px var(--guide-font);
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid #919191;
+    }
+    #guide .guideActions {
+      clear: both;
+      display: flex;
+      gap: 12px;
+      margin-top: 4px;
+    }
+    #guide .guideActions button {
+      border: 1px solid #919191;
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex: 1;
+      min-height: 46px;
+      font-size: 15px;
+      letter-spacing: -.015em;
+      font-weight: 550;
+    }
+    #guide #done {
+      flex: 1.3;
+      background: var(--ink);
+      border-color: transparent;
+      color: #101010;
+      font-weight: 600;
+    }
+    #guide #done:hover {
+      background: var(--accent);
+    }
+    #guide #guideIndex:hover, #guide #closeGuide:hover, #guide #stickSetting:hover {
+      background: #292929;
+    }
+    #guide .guideReminder {
+      margin-top: 13px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--subtle);
+    }
+    #guide .guideReminder b {
+      display: inline-block;
+      border: 1px solid #919191;
+      border-radius: 50%;
+      width: 17px;
+      line-height: 15px;
+      margin: 0 2px;
+    }
+    @media (max-width:940px) {
+      #guide {
+        width: 560px;
+      }
+      #guide .guideSpread {
+        display: block;
+      }
+      #guide #guidePlate {
+        display: none;
+      }
+    }
+    @media (max-width:600px), (max-height:620px) {
+      #guide {
+        max-width: calc(100vw - 20px);
+        max-height: calc(100dvh - 24px);
+      }
+      #guide .guidePage {
+        padding: 21px clamp(16px,5vw,32px) 16px;
+      }
+      #guide #guideTitle {
+        margin: 12px 0;
+        font-size: clamp(27px,7.6vw,34px);
+        letter-spacing: -.75px;
+      }
+      #guide .lesson {
+        font-size: 14px;
+        line-height: 1.35;
+        padding: 8px 0;
+        gap: 12px;
+        grid-template-columns: 67px 1fr;
+      }
+      #guide .diagram {
+        width: 100%;
+      }
+      #guide .keyGroup kbd {
+        font-size: 11px;
+        width: 20px;
+        line-height: 18px;
+      }
+      #guide #pace {
+        gap: 6px;
+        font-size: 13px;
+      }
+      #guide #speed {
+        width: 70px;
+      }
+      #guide .guideTools {
+        gap: 7px;
+        padding: 7px 0;
+      }
+      #guide .guideActions {
+        gap: 7px;
+      }
+      #guide .guideActions button {
+        font-size: 14px;
+        gap: 7px;
+      }
+      #guide .guideReminder {
+        margin-top: 10px;
+      }
+    }
+    @media (max-height:720px) {
+      #guide .guideActions {
+        position: sticky;
+        bottom: 0;
+        background: #000;
+        padding-block: 8px;
+        box-shadow: 0 -7px 10px -4px #000;
+      }
+      #guide {
+        scroll-padding-bottom: 66px;
+      }
+    }
+    @media (max-width:370px) {
+      #guide #guideTitle {
+        font-size: 24px;
+        margin-block: 9px;
+      }
+      #guide #pace {
+        font-size: 12px;
+        gap: 3px;
+      }
+      #guide #speed {
+        width: 50px;
+        min-width: 45px;
+        margin-inline: 1px;
+      }
+      #guide #stickSetting {
+        font-size: 12px;
+        padding-inline: 6px;
+      }
+      #guide .lesson {
+        grid-template-columns: 60px 1fr;
+        gap: 10px;
+      }
+      #guide .guideActions svg {
+        display: none;
+      }
+    }
+    @media (max-width:370px) and (max-height:630px) {
+      #guide .guidePage {
+        padding: 14px 12px 10px;
+      }
+      #guide .guideHead {
+        font-size: 13px;
+      }
+      #guide .lesson {
+        padding: 5px 0;
+        font-size: 13px;
+        line-height: 1.27;
+      }
+      #guide .lesson h3 {
+        font-size: 14px;
+      }
+      #guide .guideTools {
+        margin-top: 5px;
+        padding: 4px 0;
+      }
+      #guide #moreGuide summary {
+        padding: 8px 0;
+      }
+      #guide .guideActions {
+        margin: 0;
+        padding-block: 4px;
+      }
+      #guide .guideReminder {
+        margin-top: 4px;
+      }
+    }
+    @media (max-height:500px) and (min-width:720px) {
+      #guide {
+        width: 770px;
+      }
+      #guide .guideSpread {
+        display: block;
+      }
+      #guide #guidePlate {
+        display: none;
+      }
+      #guide .guidePage {
+        padding: 14px 25px 10px;
+      }
+      #guide #guideTitle {
+        font-size: 24px;
+        margin: 4px 0;
+      }
+      #guide #keyboardGuide { display: contents; }
+      #guide .lesson {
+        padding: 5px 0;
+        font-size: 13px;
+      }
+      #guide .guideTools {
+        margin-top: 4px;
+        padding-block: 4px;
+      }
+      #guide #moreGuide summary {
+        padding-block: 8px;
+      }
+      #guide .guideActions {
+        margin: 0;
+        padding-block: 4px;
+      }
+      #guide .guideReminder {
+        display: none;
+      }
+    }
+
+#guide #guidePlate figcaption {
+  gap: 12px;
+}
+#guide #plateRoom {
+  text-align: right;
+}
+#guide .guideHead {
+  align-items: flex-start;
+}
+#guide #guideTitle {
+  margin: 0 0 14px;
+  color: var(--ink);
+}
+#guide #closeGuide {
+  flex: none;
+}
+#guide #renderSettings {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 600;
+}
+#guide #quality {
+  background: #161616;
+  color: var(--ink);
+  font: 500 14px var(--guide-font);
+  border: 1px solid #747474;
+  border-radius: 6px;
+  padding: 6px 9px;
+  cursor: pointer;
+}
+#guide #resolution {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--subtle);
+  font-variant-numeric: tabular-nums;
+}
+@media(max-width:500px){
+  #guide #renderSettings {
+    gap: 6px;
+    font-size: 13px;
+  }
+  #guide #quality {
+    font-size: 13px;
+    padding: 6px 3px;
+  }
+  #guide #resolution {
+    font-size: 12px;
+  }
+}
+#guide .guideActions button {
+  padding: 0 9px;
+}
+#guide #pace {
+  white-space: nowrap;
+}
+    #guide.entering {
+      pointer-events: none;
+      animation: enterGallery 1.32s cubic-bezier(.5,0,.76,.52) both,
+                 revealGallery .92s .4s ease-in both;
+    }
+    #guide.entering::backdrop {
+      animation: revealGallery 1s .15s cubic-bezier(.48,0,.7,1) both;
+    }
+    .arriving header button:not(#help),.arriving footer {
+      animation: revealGallery .4s 1.25s ease-in reverse both;
+    }
+    .arriving #help {
+      position: relative;
+      animation: revealGallery .24s 1.08s ease-in reverse both;
+    }
+    .arriving #help::after {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border: 1px solid currentColor;
+      border-radius: inherit;
+      pointer-events: none;
+      animation: helpCue .45s 1.2s ease-out both;
+    }
+    @keyframes enterGallery {
+      from { transform: scale(1); }
+      to { transform: scale(0); }
+    }
+    @keyframes helpCue {
+      from { transform: scale(.96); opacity: 0; }
+      25% { opacity: .85; }
+      to { transform: scale(1.46); opacity: 0; }
+    }
+    @keyframes revealGallery {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+    /* Keep the reset tip and actions in view on shorter laptop screens. */
+    @media (min-width: 761px) and (min-height: 621px) and (max-height: 796px) {
+      #guide .guidePage { padding-block: 14px; }
+      #guide .lesson { padding-block: 4px; }
+      #guide .guideTools { margin-top: 5px; padding-block: 5px; }
+      #guide #renderSettings { padding-block: 6px; }
+      #guide #moreGuide summary { padding-block: 7px; }
+      #guide .guideActions { padding-block: 3px; }
+      #guide .guideReminder { margin-top: 6px; }
+    }
+
+/* The same brass wave marks the entrance and the walkable prints. */
+#openWalks svg,#guideWalks svg { color:#f0c789; flex:none; }
+#openWalks { background:rgba(38,33,35,.86); border-color:#e5c5916b; }
+#walkSection { max-width:920px; margin:12px auto 0; padding:0 18px; }
+#featuredWalk:not([hidden]) {
+  display:flex; align-items:center; width:100%; gap:clamp(10px,2vw,20px); text-align:left;
+  padding:10px 0 14px; margin-bottom:6px; border-bottom:1px solid #e5c59144;
+}
+#featuredWalk .thumb { width:clamp(72px,18vw,144px); height:auto; border-radius:4px; }
+#featuredWalk small { display:block; color:#ebcca3; font:11px/1.35 Arial,sans-serif; letter-spacing:.085em; text-transform:uppercase; }
+#featuredWalk strong { display:block; margin-top:4px; font:normal clamp(20px,4vw,30px)/1.1 Arial, sans-serif; }
+#featuredWalk span+span { color:#f1d09c; margin-left:auto; white-space:nowrap; font-size:clamp(12px,2.4vw,14px); }
+#featuredWalk:hover strong { color:#f1d09c; }
+#indexWalks {
+  display:flex; align-items:center; justify-content:space-between; width:100%;
+  min-height:48px; gap:10px; text-align:left;
+}
+#roomName { font:600 clamp(16px,4.6vw,22px)/1.25 Arial; letter-spacing:.055em; text-transform:uppercase; }
+#indexWalks span+span { font-size:14px; color:#f1d09c; white-space:nowrap; }
+#walkStrip { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; }
+#walkStrip button { display:grid; align-content:start; gap:8px; font-size:13px; line-height:1.32; text-align:left; }
+#walkStrip .thumb { width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; border-radius:4px; }
+#walkStrip button:hover,#indexWalks:hover { color:#f1d09c; }
+#guide .guideActions #guideWalks { flex:1.45; background:#19292c; border-color:#b79b6e; color:#fff4dc; }
+#guide .guideActions #guideWalks:hover { background:#294246; }
+@media(max-width:630px){
+  #walkSection { padding:0 12px; margin-top:6px; }
+  #walkStrip { grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 9px; }
+  #walkStrip button { font-size:12px; gap:5px; }
+  #guide .guideActions { flex-wrap:wrap; }
+  #guide .guideActions #guideWalks { order:3; flex-basis:100%; }
+}
+@media(max-width:400px) {
+  header .row { gap:6px; }
+  header .pill { padding:0 10px; font-size:13px; gap:6px; }
+}
+@media(max-width:350px) {
+  #openIndex svg,#openWalks svg { display:none; }
+  #indexWalks span+span { font-size:12px; }
+}
+
+#walkStrip .thumb{object-fit:contain;background:#1a1a1e;}
+
+
+
+@media (max-width: 459px) {
+  header .row { gap:6px }
+  header .pill { padding:0 11px; gap:6px; font-size:13px }
+}
+@media (max-width: 389px) {
+  #openIndex svg { display:none }
+  header .row { gap:5px }
+  header .pill { padding:0 9px; gap:5px }
+}
+@media (max-width: 344px) {
+  header { right:max(10px,env(safe-area-inset-right)) }
+  header .pill { padding:0 7px; font-size:12px }
+  #roomName { font-size:14px; letter-spacing:.035em }
+}
+
+#guide #touchFloor {
+  border-block: 1px solid var(--line);
+  padding-block: 12px;
+  margin-bottom: 6px;
+  color: var(--copy);
+  font-size: 14px;
+  text-wrap: pretty;
+}
+#guide:has(#touchGuide:not([hidden])) #stickSetting {
+  min-height: 38px;
+  padding-inline: 12px;
+}
+@media (max-height:740px) {
+  #guide #touchFloor { padding-block: 7px; font-size: 13px; }
+}
+
+#landscapeTip { display: none; }
+@media (pointer: coarse) and (orientation: portrait) {
+  #guide.welcome #landscapeTip {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #f0c789;
+    font-size: 14px;
+    font-weight: 500;
+  }
+}
+
+/* A native vertical pan can collapse mobile browser bars. Keep the page
+   scrollable behind the fixed scene without stealing either thumb. */
+body.scrollRoom {
+  overflow-x: hidden;
+  overflow-y: auto;
+  min-height: calc(100vh + 300px);
+  min-height: calc(100lvh + 300px);
+  scrollbar-width: none;
+}
+html:has(body.scrollRoom) { scrollbar-width: none; }
+html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
+.scrollRoom footer #pace label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#guide.welcome #screenMode { display: none; }
+#guide #screenMode { margin-bottom: 12px; }
+
+/* Point into the iPhone's side margin without taking a touch from the scene. */
+#edgeTip {
+  position: fixed;
+  top: 56%;
+  left: 13px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 16px 11px 12px;
+  border-radius: 13px;
+  color: #faf8f2;
+  background: #19191bf2;
+  box-shadow: 0 3px 20px #0003, inset 0 0 0 1px #ffffff24;
+  font: 500 14px/1.32 -apple-system,system-ui,sans-serif;
+  letter-spacing: -.015em;
+  pointer-events: none;
+}
+#edgeTip::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  border-block: 8px solid transparent;
+  border-right: 10px solid #19191bf2;
+}
+#edgeTip svg { color: #f0c789; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.motion-off) #edgeTip:not([hidden]) { animation: edgeReveal .28s ease-out; }
+  @keyframes edgeReveal { from { opacity: 0; transform: translate(8px,-50%); } }
+}
+
+/* The opening spread keeps instructions short. More controls and the
+   in-gallery help button share the full visitor guide. */
+#byline, #welcomeFoot, #guide.cover :is(#closeGuide,#controlDetails,.guideReminder),
+#guide.cover #keyboardGuide .lesson span { display: none; }
+#guide.cover {
+  --brass: #efca93;
+  --line: #ffffff30;
+  width: min(1010px,94vw);
+  max-width: 100vw;
+  max-height: 100dvh;
+}
+#guide.cover .guideSpread {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 40% minmax(0,1fr);
+  gap: clamp(26px,6vw,94px);
+  padding: 22px;
+}
+#guide.cover #guidePlate { display: flex; padding: 0; }
+#guide.cover #guidePrint { max-height: min(72dvh,590px); }
+#guide.cover #guidePlate figcaption { margin-top: 12px; }
+#guide.cover #guidePlate strong, #guide.cover #plateRoom { font-size: 13px; font-weight: 400; color: #b7b5b1; }
+#guide.cover .guidePage { padding: 0; }
+#guide.cover #byline {
+  display: block;
+  color: var(--brass);
+  font: 550 14px/1.4 var(--guide-font);
+  letter-spacing: .15em;
+  font-variant-caps: small-caps;
+  margin-bottom: 19px;
+}
+#guide.cover #guideTitle {
+  margin: 0;
+  color: #faf8f1;
+  font: 400 clamp(38px,4.1vw,55px)/1.04 -apple-system,BlinkMacSystemFont,system-ui,"Helvetica Neue",Arial,sans-serif;
+  font-variant-caps: small-caps;
+  letter-spacing: -.012em;
+  text-wrap: balance;
+}
+#guide.cover .gestures, #guide.cover #keyboardGuide {
+  display: flex;
+  align-items: center;
+  margin: 32px 0;
+  padding: 22px 0;
+  border-block: 1px solid var(--line);
+}
+#guide.cover .lesson {
+  display: flex;
+  padding: 0;
+  flex: 1;
+  gap: 14px;
+  justify-content: center;
+}
+#guide.cover .lesson + .lesson, #guide.cover .gestures > div + div {
+  border-left: 1px solid var(--line);
+}
+#guide.cover .lesson h3 { margin: 0; font-size: 16px; font-weight: 500; }
+#guide.cover .diagram { width: 62px; color: var(--brass); stroke: var(--brass); }
+#guide.cover kbd { color: var(--brass); border-color: #efca9388; box-shadow: none; }
+#guide.cover .gestures > div { text-align: center; padding: 0; }
+#guide.cover .gestures svg { float: none; margin: 0 auto 10px; height: 43px; }
+#guide.cover .gestures strong { font-size: 16px; font-weight: 580; }
+#guide.cover .guideActions { position: static; box-shadow: none; margin: 0; padding: 0; }
+#guide.cover .guideActions button { min-height: 50px; border-radius: 28px; }
+#guide.cover #guideIndex { border-color: #ffffff50; font-weight: 450; }
+#guide.cover #done:focus-visible:not(:hover) { outline-color: var(--brass); outline-width: 1px; }
+#guide.cover #welcomeFoot {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 12px;
+  font-size: 13px;
+}
+#guide.cover #showControls {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  color: #c2c0bc;
+  border-radius: 12px;
+}
+#guide.cover #showControls:hover { color: var(--ink); }
+#guide.cover #landscapeTip { font-size: inherit; font-weight: 450; gap: 6px; }
+#guide.cover #landscapeTip svg { width: 20px; height: 18px; }
+#guide.cover #welcomeFoot:has(#landscapeTip) { column-gap: 22px; }
+@media (max-width: 960px) {
+  #guide.cover .guideSpread { grid-template-columns: 35% minmax(0,1fr); gap: 4vw; padding: 14px; }
+  #guide.cover #guideTitle { font-size: clamp(30px,4.6vw,42px); }
+  #guide.cover .lesson { gap: 9px; }
+}
+@media (max-width: 660px), (orientation: portrait) and (max-width: 920px) {
+  #guide.cover { width: min(100vw,500px); }
+  #guide.cover .guideSpread { display: block; padding: 0; }
+  #guide.cover #guidePlate figcaption { display: none; }
+  #guide.cover #guidePrint {
+    height: clamp(100px,35dvh,340px);
+    object-fit: cover;
+    object-position: 50% 48%;
+    mask-image: linear-gradient(black 62%,transparent);
+    -webkit-mask-image: linear-gradient(black 62%,transparent);
+  }
+  #guide.cover .guidePage { position: relative; padding: 0 6vw 12px; margin-top: -22px; }
+  #guide.cover #byline { font-size: 11px; margin-bottom: 13px; }
+  #guide.cover #guideTitle { font-size: clamp(33px,9.6vw,46px); }
+  #guide.cover .gestures, #guide.cover #keyboardGuide { margin: 23px 0; padding: 16px 0; }
+  #guide.cover .gestures { font-size: 14px; }
+  #guide.cover .gestures svg { height: 38px; margin-bottom: 6px; }
+  #guide.cover .gestures strong { margin: 0 0 2px; }
+  #guide.cover .guideActions button { font-size: 14px; min-height: 47px; }
+  #guide.cover #welcomeFoot { margin-top: 6px; }
+}
+@media (max-height:660px) and (orientation:portrait) {
+  #guide.cover #guidePrint { height: 28dvh; }
+  #guide.cover .gestures, #guide.cover #keyboardGuide { margin: 16px 0; padding: 12px 0; }
+  #guide.cover #welcomeFoot { font-size: 12px; }
+}
+@media (orientation:landscape) and (max-height: 520px) {
+  #guide.cover { width: min(100vw,820px); }
+  #guide.cover .guideSpread {
+    display: grid;
+    grid-template-columns: min(57dvh,31vw) minmax(0,1fr);
+    gap: clamp(16px,5vw,44px);
+    padding: 12px 4vw;
+  }
+  #guide.cover #guidePlate figcaption { display: none; }
+  #guide.cover #guidePrint { max-height: 88dvh; height: auto; object-fit: contain; mask-image: none; }
+  #guide.cover .guidePage { margin: 0; padding: 0; }
+  #guide.cover #byline { font-size: 10px; margin-bottom: 7px; }
+  #guide.cover #guideTitle { font-size: clamp(23px,min(4.2vw,10dvh),37px); line-height: 1.04; }
+  #guide.cover .gestures, #guide.cover #keyboardGuide { margin: 13px 0; padding: 10px 0; }
+  #guide.cover .gestures > div { display: grid; grid-template-columns: 50px auto; align-items: center; column-gap: 7px; text-align: left; justify-content: center; font-size: 13px; }
+  #guide.cover .gestures svg { grid-row: 1/3; margin: 0; width: 50px; height: 38px; }
+  #guide.cover .gestures strong { font-size: 15px; margin: 0; }
+  #guide.cover .guideActions button { font-size: 14px; min-height: 44px; }
+  #guide.cover #welcomeFoot { margin: 0; }
+  #guide.cover #showControls { min-height: 38px; }
+}
+@media (orientation:landscape) and (max-height:310px) {
+  #guide.cover .guideSpread { padding-block: 6px; }
+  #guide.cover .gestures, #guide.cover #keyboardGuide { margin: 10px 0; padding: 8px 0; }
+}
+
+/* Leave the lower right corner free for a room jump in narrow windows. */
+@media (max-width:760px) {
+  footer { justify-content:flex-start; }
+  #walkControls { transform-origin:bottom left; }
+  #mapLocation, #mapHint { bottom:max(calc(100% + 7px),109px); }
+}
+@media (max-width:760px) and (orientation:portrait) {
+  #walkControls { transform:scale(.757); max-width:calc((100% - 96px) / .757); }
+}
+@media (max-width:360px) and (pointer:fine) {
+  #walkControls { transform:scale(.64); max-width:calc((100% - 96px) / .64); }
+}

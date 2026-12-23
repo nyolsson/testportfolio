@@ -1,0 +1,136 @@
+// Shared experience side of the gallery handoff. Each walk calls
+// MuseumVisit.connect(start) once, when its scripts are ready.
+// start returns a promise resolving just after the scene's first draw.
+window.MuseumVisit = (() => {
+  'use strict';
+  const embedded = parent !== window && location.hash === '#museum';
+  document.documentElement.classList.toggle('in-museum', embedded);
+  const origin = location.protocol === 'file:' ? '*' : location.origin;
+  const send = event => parent.postMessage({ museumVisit: event }, origin);
+  let started = false, motion = true, joystick = true;
+
+  let walkPercent = 50, activate;
+  const active = embedded ? new Promise(resolve => { activate = resolve; }) : Promise.resolve();
+
+  // Compile the first view once while the visitor is stopped at the print.
+  // No animation, focus change or input capture until a real activation.
+  async function standby(draw) {
+    if (!embedded || started) return;
+    draw();
+    await active;
+  }
+
+  function walkSpeed(sprint) {
+    return WalkPace.metresPerSecond(WalkPace.percent(walkPercent, sprint));
+  }
+
+  // Match the museum's immediate start and stop. Subdivide long strides
+  // so even a 200% sprint still checks narrow posts and wall edges.
+  function walk(dt, keys, pad, yaw, navigate) {
+    const right = keys.has('KeyD') - keys.has('KeyA') + keys.has('ArrowRight') - keys.has('ArrowLeft') + pad.right;
+    const forward = keys.has('KeyW') - keys.has('KeyS') + keys.has('ArrowUp') - keys.has('ArrowDown') + pad.forward;
+    if (!right && !forward) return;
+    const speed = walkSpeed(keys.has('ShiftLeft') || keys.has('ShiftRight'));
+    const steps = Math.max(1, Math.ceil(speed * dt / .12));
+    const distance = speed * dt / (steps * Math.max(1, Math.hypot(right, forward)));
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    for (let i = 0; i < steps; i++) {
+      navigate(distance * (c * right + s * forward), distance * (c * forward - s * right));
+    }
+  }
+
+  function controls(view, { active, change, rotate, tap, target }) {
+    return createNavigation(view, {
+      active, change, rotate, tap, doubleTap: target,
+      joystick: () => joystick,
+      mouseInterval: 345, mouseRadius: 26
+    });
+  }
+
+  function showControls() {
+    const mobile = matchMedia('(pointer: coarse)').matches;
+    document.getElementById('desktopHelp').hidden = mobile;
+    document.getElementById('mobileHelp').hidden = !mobile;
+    if (mobile) describeTouch(document.getElementById('touchGuide'), joystick);
+  }
+
+  function leave() {
+    if (embedded) send('return');
+  }
+
+  function connect(start) {
+    if (!embedded) { showControls(); start(); return; }
+    const button = document.createElement('button');
+    button.id = 'returnToMuseum';
+    button.type = 'button';
+    button.title = 'Back to museum (Esc)';
+    button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M20 12H4m7-7-7 7 7 7"/></svg>Back to museum`;
+    button.onclick = leave;
+    document.body.append(button);
+    window.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat ||
+          document.fullscreenElement || document.querySelector('dialog[open]') ||
+          document.body.classList.contains('clean')) return;
+      event.preventDefault();
+      leave();
+    }, true);
+    let loading;
+    function begin() {
+      loading = Promise.resolve().then(start).catch(error => {
+        console.error(error);
+        send('failed');
+        return false;
+      });
+    }
+    window.addEventListener('message', async event => {
+      if (event.source !== parent || (location.protocol !== 'file:' && event.origin !== location.origin) || started) return;
+      if (event.data?.museumVisit === 'prepare' && !loading) begin();
+      if (event.data?.museumVisit !== 'start') return;
+      started = true;
+      // Read this at entry because the guide may have changed since preload.
+      motion = event.data.motion !== false;
+      joystick = event.data.joystick !== false;
+      const selected = event.data.walkPercent;
+      if (Number.isFinite(selected) && selected >= 10 && selected <= 100) walkPercent = selected;
+      showControls();
+      document.documentElement.classList.toggle('motion-off', !motion);
+      activate();
+      if (!loading) begin();
+      if (await loading !== false) send('live');
+    });
+    send('ready');
+  }
+  // Leave the first paint and camera transition free of Spark compilation.
+  function afterEntry(task) {
+    active.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const schedule = () => {
+        if (window.requestIdleCallback) window.requestIdleCallback(task, {timeout: 800});
+        else task();
+      };
+      setTimeout(schedule, motion ? 650 : 0);
+    })));
+  }
+
+  // Called only after a visitor enters. Keep the normal walk usable from disk.
+  function addSplats(id, scene, renderer, camera) {
+    if (location.protocol === 'file:' || !HTMLScriptElement.supports?.('importmap')) return;
+    let ended = false, dispose;
+    window.addEventListener('pagehide', e => {
+      if (!e.persisted) { ended = true; dispose?.(); }
+    }, { capture: true });
+    afterEntry(async () => {
+      if (ended) return;
+      try {
+        const {attach} = await import('./splats/start.js');
+        if (ended) return;
+        dispose = await attach(id, scene, renderer, camera);
+        if (ended) dispose();
+      } catch (error) {
+        console.warn('Optional Spark layer unavailable', error);
+      }
+    });
+  }
+  return { standby, afterEntry, addSplats, connect, leave, controls, walk, embedded, get motionEnabled() { return motion; } };
+})();

@@ -1,0 +1,91 @@
+/* The wall plaque uses the same left edge and width as the existing title card.
+   Draw at four times wall resolution, then use the camera's projection. */
+#plaques {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.portalSign {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: 0 0;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  border: 4px solid #c3a267;
+  border-radius: 11px;
+  color: #fff5de;
+  background: linear-gradient(125deg, #2a3644 0%, #171e29 61%, #111821 100%);
+  text-align: left;
+  box-shadow: 0 6px 0 #745336, 0 11px 0 #403324, 4px 18px 18px #140e1260,
+              inset 0 0 0 3px #ffdc9d26, inset 0 4px 2px #ffffff20;
+  padding: 0 35px;
+  /* Match the 2× title-card lettering on this 4× wall surface. */
+  font: 600 36px/44px Arial, sans-serif;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.portalSign[hidden] { display: none; }
+.portalSign svg {
+  display: block;
+  width: 100%;
+  margin-bottom: 23px;
+  color: #f6cd85;
+}
+.portalSign:focus-visible, .portalSign:hover {
+  background: linear-gradient(125deg, #42566a, #1d2a39 70%);
+  border-color: #ffe1a3;
+  color: white;
+}
+.portalSign:focus-visible { outline: 6px solid white; outline-offset: 10px; }
+.portalSign:active { box-shadow: 0 4px 0 #403324, 2px 9px 12px #140e1250; }
+#museum header, #museum footer, #plaques { transition: opacity .22s; }
+#museum[inert] :is(header,footer,#plaques) { opacity: 0; }
+
+#crossing, #destination, #destination iframe, #curtain {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+#crossing { z-index: 10; touch-action: none; }
+/* A preloaded frame needs the real viewport to compile the correct view. */
+#crossing[hidden]:has(iframe) { display: block !important; visibility: hidden; pointer-events: none; }
+#destination { opacity: 0; pointer-events: none; background: #05070b; }
+/* Swap the layers under solid black. Only the return crossfades directly. */
+#destination.live { opacity: 1; pointer-events: auto; }
+html:not(.motion-off) #destination:not(.live) { transition: opacity .34s ease-in-out; }
+#curtain { background: #000; opacity: 0; pointer-events: none; }
+#waiting:has(#progress:empty) {
+  inset: max(12px, env(safe-area-inset-top)) auto auto max(12px, env(safe-area-inset-left));
+  background: transparent;
+  padding: 0;
+}
+#progress:empty { display: none; }
+#waiting {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 20px;
+  padding: 24px;
+  background: #05070b;
+  font: 16px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif;
+}
+#progress { max-width: 400px; }
+.motion-off #museum header, .motion-off #museum footer, .motion-off #plaques { transition: none; }
+html:not(.motion-off) .portalSign.revealed { animation: revealPlaque .52s ease-out both; }
+@keyframes revealPlaque { from { opacity: 0; } to { opacity: 1; } }
