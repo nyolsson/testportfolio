@@ -1,0 +1,11 @@
+/* The Golden Path and Beyond the Parapet each have two moments, one
+   with the person in the photograph and one after the visitor moves. */
+body.walk.exposure #cover { opacity: 1; transition: none; }
+.in-museum body.walk:not(.departed) #cover { transition: opacity .54s ease; }
+body.walk.departed #cover { transition: none; }
+
+#title { right: var(--left); color: #fff; }
+.walk #title { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #cover, #title, #orientation { transition: none !important; animation: none !important; }
+}

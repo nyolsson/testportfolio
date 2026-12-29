@@ -80,7 +80,7 @@ function beachVisibility(T,geometry,nx,ny){
 }
 // Project a second view from below sea level into the moving swash.
 // The same local depth field drives water, returning foam and footfalls.
-window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,shader,grid,ground,shore,mobile,stones,shadows,waterline,detailGLSL}){
+window.createTide=async function({checkpoint,signal,T,scene,renderer,camera,uniforms,shader,grid,ground,shore,mobile,stones,shadows,waterline,detailGLSL}){
   const mirror=new T.PerspectiveCamera();
   const target=new T.WebGLRenderTarget(mobile?640:960,mobile?360:540);
   const reflection=new T.Matrix4();
@@ -136,9 +136,19 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
   const rocks=new T.DataTexture(contacts,size,size,T.RGBAFormat);
   rocks.minFilter=rocks.magFilter=T.LinearFilter;rocks.needsUpdate=true;
   uniforms.contacts={value:rocks};
+  // A close can arrive while the ocean owns render targets but the coast
+  // is still yielding between rows of the water grid.
+  let surf,ocean,film,debris,fish,disposed=false;
+  function dispose(){
+    if(disposed)return;
+    disposed=true;
+    signal?.removeEventListener('abort',dispose);
+    target.dispose();rocks.dispose();ocean?.dispose();fish?.dispose();surf?.dispose();film?.dispose();debris?.dispose();
+  }
+  signal?.addEventListener('abort',dispose,{once:true});
   await checkpoint();
-  const surf=makeSurf({T,shore,ground,stones,mobile});
-  const ocean=createKeyholeOcean(renderer,uniforms,mobile);
+  surf=makeSurf({T,shore,ground,stones,mobile});
+  ocean=createKeyholeOcean(renderer,uniforms,mobile);
   uniforms.surfState={value:surf.texture};
   // Swash leaves three distinct traces. The leading foam breaks apart
   // within a second, the smooth film drains, then wet sand slowly dries.
@@ -149,7 +159,7 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
     const x=(k%width+.5)*64/width-32;
     bed[k]=ground(x,shore(x)+(Math.floor(k/width)+.5)*24/height-8);
   }
-  const film=new T.DataTexture(stains,width,height,T.RGBAFormat);
+  film=new T.DataTexture(stains,width,height,T.RGBAFormat);
   film.minFilter=film.magFilter=T.LinearFilter;
   uniforms.residue={value:film};
   let pending=.12,seaTime=0;
@@ -213,9 +223,9 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
     map.needsUpdate=true;
     return map;
   }
-  const debris=tideLine();
+  debris=tideLine();
   uniforms.debris={value:debris};
-  const fish=makeShoal(T,renderer,camera,uniforms,shore,mobile);
+  fish=makeShoal(T,renderer,camera,uniforms,shore,mobile);
   const common=window.keyholeSwell+`
     varying float depth,crest,run,fold;
     varying vec2 seaUV;
@@ -253,21 +263,25 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
       run=uv.x;
       float phaseA=phase(p);
       float amp=smoothstep(.1,7.1,run);
+      float local=simulated(p.x,run);
+      vec4 solution=texture2D(surfState,surfUV(p.x,run));
+      float water=solution.r*2.-1.;
+      crest=solution.g;
+      float surfZone=smoothstep(13.,20.,run)*(1.-smoothstep(24.,41.,run));
+      float breaker=0.;
+      if(local<1.){
       float bend=.46*sin(.32*p.y-.25*p.x+.54*clock);
       float a=phaseA+bend;
       float group=.76+.26*sin(.203*p.x+.377*clock+.16*run);
-      float breaker=pow(sat(.5+.5*sin(a)),4.)*group;
+      breaker=pow(sat(.5+.5*sin(a)),4.)*group;
       float height=sin(a)+.47*sin(1.51*phaseA-.83*p.x+clock*.5)+.23*sin(4.17*phaseA+.22*p.x);
       float wash=.10*sin(clock*1.046+.24*p.x+.21*run)+.056*sin(.57*clock-.23*p.x)+.014*sin(p.x*2.3+clock*.74);
       float extension=offshore(p,run);
-      float surfZone=smoothstep(13.,20.,run)*(1.-smoothstep(24.,41.,run));
       float lift=(.085*height+.187*breaker)*mix(1.,.19+.81*surfZone,spectral);
-      float water=mix(wash,extension+lift,amp);
+      water=mix(wash,extension+lift,amp);
       water=max(water,.45*position.y-.008);
-      float local=simulated(p.x,run);
-      vec4 solution=texture2D(surfState,surfUV(p.x,run));
       water=mix(water,solution.r*2.-1.,local);
-      crest=mix(breaker,solution.g,local);
+      crest=mix(breaker,solution.g,local);}
       float ledge=wetContacts(p).b;
       float swell=(1.-smoothstep(.0,.42,ledge))*(.88+.12*sin(p.x*6.+p.y*3.));
       float slot=channel(p);
@@ -363,9 +377,9 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
       float nearRock=1.-contact.r;
       float local=simulated(p.x,run);
       vec2 cell=surfUV(p.x,run);
-      vec4 flowState=texture2D(surfState,cell);
+      vec4 flowState=local>0.?texture2D(surfState,cell):vec4(0.);
       vec2 current=(flowState.ba*8.-4.016)*local;
-      vec4 trace=texture2D(residue,cell)*local;
+      vec4 trace=local>0.?texture2D(residue,cell)*local:vec4(0.);
       float beach=n(p*1.53)+.35*n(p*6.3)+.21*n(p*12.);
       float draining=smoothstep(-.11,.59,current.y+.22*current.x);
       float laceNoise=n(p*4.5+clock*vec2(.27,-.51));
@@ -568,6 +582,10 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
       // On the way up, a fine rim leads a transparent sheet. On the
       // return the bubbles separate into streaks, exposing sand below.
       float sheet=local*(1.-smoothstep(.022,.152,edge));
+      float trailAir=smoothstep(.14,.76,spirals+.34*filaments+.16*roll-.074);
+      float remnants=sat(surf*(.36+.62*scum)*trailAir);
+      f=max(f,remnants*.67);
+      if(local>0.){
       float air=sat(.075+1.06*bore+.17*length(current)+.39*nearRock+.14*front);
       float suds=sat(.37*bore+air*(.14+laceField*.99+roughness*.24));
       float line=1.-smoothstep(.001,.012+.004*laceNoise,abs(edge-.003));
@@ -581,12 +599,9 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
       suds=mix(suds,sheetFoam,sheet);
       // Broken fans stretch and separate for several seconds behind
       // each front. Leave streaks in the darker trough between sets.
-      float trailAir=smoothstep(.14,.76,spirals+.34*filaments+.16*roll-.074);
       float froth=sat(surf*swirls*(.56+.64*bore+.33*nearRock+.45*breaker)+.31*surf*bore);
       froth=max(froth,surf*(.22+.66*trailAir)*(.21+.69*scum+.33*nearRock));
-      float remnants=sat(surf*(.36+.62*scum)*trailAir);
-      f=max(f,remnants*.67);
-      f=mix(f,max(suds,froth*(1.-sheet)),local);
+      f=mix(f,max(suds,froth*(1.-sheet)),local);}
       // Air remains after a breaker collapses. Stretch the bubbles with
       // the return current, retaining the thin transparent leading sheet.
       float broken=surf*sat(.09+.32*trailAir+.38*laceField+.24*nearRock+.21*breaker);
@@ -640,6 +655,8 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
   }
   const previous=new T.Matrix4();
   let seesWater;
+  let mirrorKey='';
+  const lastMirror=new T.Matrix4();
   function draw(){
     project.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     if(seesWater===undefined||!project.equals(previous)){
@@ -658,12 +675,27 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
     mirror.rotation.set(-camera.rotation.x,camera.rotation.y,0,'YXZ');
     mirror.updateMatrixWorld();
     reflection.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+    // Every reflection lookup starts on y=0, viewed from below.
+    // The largest possible vertical deflection is .78/2.8 UV units.
+    // Keep extra texels for filtering and never trim the final row.
+    const m=mirror.projectionMatrix.elements
+    const tilt=mirror.rotation.x
+    const horizon=.5-.5*(m[9]+m[5]*Math.tan(tilt))
+    const trim=mirror.position.y<-.1 && Math.abs(tilt)<1.4 && Math.abs(m[9])<.01
+      ? Math.max(0,Math.min(target.height-4,Math.floor((horizon-.78/2.8)*target.height)-4)) : 0
+    target.scissor.set(0,trim,target.width,target.height-trim)
+    target.scissorTest=trim>0
     surface.visible=false;
-    renderer.setRenderTarget(target);renderer.render(scene,mirror);
+    // Only retain opaque depth. Animated shading and transparent passes stay live.
+    const key=[target.width,target.height,...Object.values(uniforms).map(u=>u.value?.isTexture&&!u.value.isRenderTargetTexture&&!u.value.isDataTexture?u.value.id+'@'+u.value.version:'')].join('/');
+    const reuse=key===mirrorKey&&lastMirror.equals(reflection);
+    mirrorKey=key;lastMirror.copy(reflection);
+    const clearDepth=renderer.autoClearDepth;
+    renderer.setRenderTarget(target);
+    renderer.autoClearDepth=!reuse;
+    try{renderer.render(scene,mirror)}finally{renderer.autoClearDepth=clearDepth}
     renderer.setRenderTarget(null);
     surface.visible=true;
   }
-  return {draw,advance,height:surf.height,dispose(){
-    target.dispose();rocks.dispose();ocean.dispose();fish.dispose();surf.dispose();film.dispose();debris.dispose();
-  }};
+  return {draw,advance,height:surf.height,dispose};
 };

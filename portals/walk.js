@@ -13,6 +13,7 @@
       this.canvas = $('view');
       this.info = $('info');
       this.coarse = matchMedia('(pointer: coarse)').matches;
+      this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
       this.keys = new Set();
       this.keycaps = Array.from($('instructions').querySelectorAll('kbd'));
       this.ready = this.want = this.failed = this.clean = false;
@@ -31,6 +32,23 @@
       this.clean = value;
       document.body.classList.toggle('clean',value);
       this.message('');
+    }
+
+    // Two figure studies. The embedded route skips the standalone still,
+    // so hold the same full composition over the calibrated camera briefly.
+    // Any departure can interrupt it. Input is never delayed.
+    moment(phase) {
+      clearTimeout(this.exposureTimer);
+      const body = document.body.classList;
+      body.toggle('exposure',phase === 'arrival');
+      body.toggle('departed',phase === 'away');
+      if (phase === 'arrival') {
+        this.exposureTimer = setTimeout(() => body.remove('exposure'),2200);
+      }
+    }
+
+    get motionEnabled() {
+      return MuseumVisit.motionEnabled && !this.reducedMotion.matches;
     }
 
     showKeys() {
@@ -52,15 +70,17 @@
       this.sceneHooks = hooks;
       this.bindControls(hooks);
       MuseumVisit.connect(() => this.load(hooks));
-      // The terrace also releases standalone visits, but survives page caching.
+      // A persisted page keeps its GPU state for Back/Forward navigation.
       window.addEventListener('pagehide', event => {
-        if (hooks.disposeStandalone ? event.persisted : !MuseumVisit.embedded) return;
+        if (event.persisted || this.disposed) return;
+        this.disposed = true;
+        this.ready = false;
         cancelAnimationFrame(this.frame);
+        clearTimeout(this.hintTimer);
+        clearTimeout(this.exposureTimer);
         hooks.dispose?.();
-        hooks.scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
-        for (const map of Object.values(hooks.tex)) map.dispose();
-        this.renderer?.dispose();
-      }, {once: !hooks.disposeStandalone});
+        MuseumVisit.release(hooks.scene,hooks.tex,this.renderer);
+      });
     }
 
     async load(hooks) {
@@ -72,16 +92,23 @@
           canvas:this.canvas, alpha:false, antialias:true, powerPreference:'high-performance'
         });
         renderer.setClearColor(0x101e32);
-        for (const [key,bitmap] of await WalkMaps.first()) {
+        const images = await WalkMaps.first();
+        if (this.disposed) return;
+        for (const [key,bitmap] of images) {
           const map = tex[key] = new THREE.Texture(bitmap);
           map.needsUpdate = true;
           if (hooks.configureMap) hooks.configureMap(key,map);
           else map.anisotropy = this.coarse ? 2 : 5;
         }
         size();
-        build(renderer);
-        if (hooks.splats !== false) MuseumVisit.addSplats?.(hooks.id,scene,renderer,camera);
+        const options = {limit:this.coarse ? 2700 : 0,width:2460};
+        const detail = hooks.preloadMs && WalkMaps.detail(tex,refresh,{...options,preloadMs:hooks.preloadMs});
+        const preparing = build(renderer,detail);
+        if (preparing) await preparing;
+        if (this.disposed) return;
+        if (hooks.splats !== false) MuseumVisit.addSplats?.(hooks.id,scene,renderer,camera,refresh);
         await MuseumVisit.standby(draw);
+        if (this.disposed) return;
         this.ready = true;
         this.canvas.addEventListener('webglcontextlost', e => {
           e.preventDefault();
@@ -102,8 +129,9 @@
         document.body.classList.remove('opening');
         hooks.checkOrientation?.();
         this.frame = requestAnimationFrame(animate);
-        WalkMaps.detail(tex,refresh,{limit:this.coarse ? 2700 : 0,width:2460});
+        if (!hooks.preloadMs) WalkMaps.detail(tex,refresh,options);
       } catch (error) {
+        if (this.disposed) return;
         if (MuseumVisit.embedded) throw error;
         console.error(error);
         this.showError();
@@ -112,10 +140,13 @@
 
     bindControls(hooks) {
       const {canvas,info,keys} = this;
-      const {enter,home,rain,size,interrupt,target,clearMotion,refresh} = hooks;
+      const {enter,home,size,interrupt,target,clearMotion,refresh} = hooks;
       this.navigation = MuseumVisit.controls(canvas,{
         active:() => hooks.walking && !info.open,
-        change:() => interrupt(),
+        change:(_, gesture) => {
+          if (gesture === 'look' && hooks.lookAround) hooks.lookAround();
+          else interrupt();
+        },
         rotate:(turn,tilt) => {
           hooks.state.yaw += turn;
           hooks.state.pitch = clamp(hooks.state.pitch+tilt,-1.54,1.04);
@@ -127,7 +158,8 @@
       canvas.onwheel = e => {
         if (!hooks.walking || e.ctrlKey) return;
         e.preventDefault();
-        interrupt();
+        if (hooks.lookAround) hooks.lookAround();
+        else interrupt();
         hooks.state.zoom = clamp(hooks.state.zoom*Math.exp(-e.deltaY*.0012),.8,1.6);
         refresh(3);
       };
@@ -148,8 +180,11 @@
         else info.showModal();
       };
       $('enter').onclick = () => enter();
-      if (rain) $('rain').onclick = () => { rain(); canvas.focus({preventScroll:true}); };
-      $('home').onclick = home;
+      const original = $('home');
+      original.onclick = original.ariaKeyShortcuts === 'O' ? () => {
+        home();
+        $('enter').focus({preventScroll:true});
+      } : home;
       $('fs').onclick = full;
       $('help').onclick = $('close').onclick = help;
       $('clean').onclick = () => this.toggleClean();
@@ -176,9 +211,14 @@
           return;
         }
         if (e.repeat) return;
+        if (name === 'KeyO' && hooks.walking && original.ariaKeyShortcuts === 'O') original.click();
         if (name === 'KeyH') this.toggleClean();
-        if (name === 'KeyT' && hooks.walking) rain?.();
-        if (name === 'KeyR') home();
+        if (name === 'KeyR' && hooks.walking) {
+          clearMotion();
+          hooks.state.pitch = 0;
+          hooks.state.zoom = 1;
+          refresh(3);
+        }
         if (name === 'KeyF') full();
         if (name === 'Slash') help();
         if (name === 'Escape' && this.clean) this.toggleClean(false);

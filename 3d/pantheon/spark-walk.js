@@ -1,16 +1,15 @@
-import * as Three from 'three'
-import {mountLab} from './visitor.js?v=2'
+import {westHouses} from './west-houses.js?v=1'
+import {northHouses} from './north-houses.js?v=2'
+import {piazzaHouses} from './piazza-houses.js?v=1'
+import {frontHouses} from './front-houses.js?v=1'
 import {loadColumns} from './blender/columns.js'
-window.THREE=Three
+import './vehicles-scene.js?v=1'
 async function readJSON(path) {
  const res=await fetch(path)
  if(!res.ok) throw Error(path+' unavailable')
  return res.json()
 }
-const [cal,atlas]=await Promise.all(['camera/calibration.json','assets/maps.json'].map(readJSON)).catch(error=>{
- document.getElementById('loading').textContent='Setup failed. '+error.message
- throw error
-})
+const [cal,atlas]=await Promise.all(['camera/calibration.json','assets/maps.json'].map(readJSON))
 ;(function(){
 'use strict'
 const $=id=>document.getElementById(id),T=THREE,can=$('view'),paper=$('print'),body=document.body
@@ -23,7 +22,7 @@ const X=(u,d)=>(u-CX)*d/F,Y=(v,d)=>(CY-v)*d/F,U=(x,d)=>CX+F*x/d,V=(y,d)=>CY-F*y/
 const D=20.48,FX=X(801,D),P=53.15
 const dims={side:[0,0,1254,1254],recess:[333,447,568.125,263.125],street:[-174,285,1450,446.4286],print:[0,0,FW,FH],portico:[280,215,675,515],wide:[-174,0,1450,980],east:[0,0,1860,845],west:[0,0,1860,845],north:[0,0,1942,809]}
 const tex={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
-let lab,renderer,ready=false,want=false,failed=false
+let effects,renderer,ready=false,want=false,failed=false,disposed=false
 function streetHeight(x,d){
  let rise=sm(8.1,12.3,-x)*sm(9,27,d)*(1-sm(31.6,46,d))
  let other=sm(11.85,15.1,x)*sm(12,29,d)*(1-sm(37,48,d))
@@ -59,6 +58,60 @@ function lathe(id,rows,d,shape=1,n=48,relief=null){
  let u=mid+dx*rad
  return px(u,v,zz,mid+dx*max(.1,rad-.42),v,1-.18*max(0,-z)-.07*pow(abs(dx),10))
  })}
+function rotunda(){
+ const id='portico'
+ // Fit a circular drum to the two tangent rays in the photograph. Continue
+ // around the far half so a sideways view never uncovers a cut edge.
+ const dc=100,left=Math.atan((310.6-CX)/F),right=Math.atan((894.6-CX)/F)
+ const xc=dc*Math.tan((left+right)*.5),radius=hypot(dc,xc)*sin((right-left)*.5)
+ const rim=[[310,379],[313,365],[322,354],[340,342],[362,331],[382,323],
+  [834,319],[849,325],[863,334],[879,345],[889,355],[895,373]]
+ const courses=[[.04,0,0,1],[0,-.23,3,.94],[-.24,-.42,5,.68],[-.25,-.88,10,.92],
+  [-.72,-1.04,12,.56],[-.76,-1.29,15,.8],[-.94,-1.57,17,.72],[-.95,-1.66,18,.46]]
+ const drum=(a,inset)=>[xc+(radius+inset)*sin(a),dc-(radius+inset)*cos(a)]
+ // The lit stone is visible only in two slim arcs beside the pediment.
+ // Sample inside those arcs instead of stretching a sky pixel down the wall.
+ grid(id,192,courses.length-1,(t,r,i,j)=>{
+  const a=t*TWO,[offset,dy,dv,s]=courses[j],[x,d]=drum(a,offset)
+  const u=sin(a)<0 ? clamp(U(x,d),320,378) : clamp(U(x,d),839,873)
+  const v=line(rim,u)+2.1
+  // The gap between the drum and the pale pediment narrows to a few
+  // pixels at the tangent. Never drag the pediment around the drum.
+  const limit=248+abs(u-618)*.397
+  return wv(x,25.15+dy,d,u,mix(v,min(v+18,limit),dv/18),s)
+ })
+ grid(id,192,16,(t,r,i,j)=>{
+  const a=t*TWO,[x,d]=drum(a,-.95)
+  const u=mix(386,424,abs(i%8-4)/4)
+  return wv(x,mix(23.49,-6,r),d,u,j%2?327:305,mix(.72,.36,r))
+ })
+ // A separate, curved crown recedes towards the top of the dome.
+ const dome=[[466,271],[472,270],[489,262],[509,253],[530,245],[554,239],
+  [573,236],[600,234],[623,235.3],[646,239],[668,244],[700,256],[727,268],[736,272]]
+ grid(id,72,10,(t,r)=>{
+  const u=mix(466,736,t),v=line(dome,u)+1.5
+  const d=mix(96,77,sqrt(r)) + 5*(2*t-1)**2
+  return px(u,mix(v,300,r),d,u,mix(v,min(272,max(v,247+abs(u-617)*.37)),r),1-.18*r)
+ })
+ // Give the projecting brick cornice its own soffit and returns. Widths
+ // narrow from top to bottom, leaving open sky under both projecting tips.
+ const bands=[[366.8,851.3,275.3,270.2,69.2],[369,849.6,279,273,69.2],
+  [373,846,285,279,69.48],[377.2,841,294,288,69.48],
+  [382.7,834.6,304,297,70.64],[382.7,834.6,324,319,70.64],
+  [382.7,834.6,365,360,70.64]]
+ const face=(t,j)=>{
+  const [a,b,l,r,d]=bands[j],u=mix(a,b,t),v=mix(l,r,t)
+  const last=j===bands.length-1
+  return px(u,v,d,u,min(last?306:v,248+abs(u-617)*.38),last?.59:j===4?.9:1)
+ }
+ grid(id,64,bands.length-1,(t,r,i,j)=>face(t,j))
+ for(const edge of [0,1]){
+  grid(id,1,bands.length-1,(t,r,i,j)=>{
+   const [x,y,d,u,v]=face(edge,j)
+   return wv(x,y,mix(d,78,t),mix(u,edge?796:426,t),v,mix(.76,.46,t))
+  })
+ }
+}
 function temple(columns){
  const k='portico'
  // Recessed entrance and the masonry between the colonnades. Stretch only hidden mortar strips.
@@ -75,26 +128,7 @@ function temple(columns){
  // actual inner pairs, recessed by the aisle spacing
  for(let [u,d,w,top] of [[356,58,8.5,467],[368,62.5,7.3,476],[510.9,58,5.4,469],[517.7,62.5,4.6,480],[724,58,5.6,469],[718,62.5,4.8,480],[880,58,8.4,466],[868,62.5,7.5,478]]){
  lathe(k,[[top,u-w-4,u+w+4],[top+12,u-w-2,u+w+2],[top+26,u-w,u+w],[686,u-w-.5,u+w+.5],[699,u-w-3,u+w+3]],d,.91,24)}
- // The projected silhouette of the drum and dome recedes behind the pediment.
- let roof=[[310,379],[313,365],[322,354],[340,342],[362,331],[382,323],[382.1,305],[367,274],[399,273],[466,271],[472,270],[489,262],[509,253],[530,245],[554,239],[573,236],[600,234],[623,235.3],[646,239],[668,244],[700,256],[727,268],[853,269],[835,299],[835,319],[849,325],[863,334],[879,345],[889,355],[895,373]]
- grid(k,roof.length-1,2,(t,s,i,j)=>{
- let [x,y]=roof[i],d=i<6||i>23?77:70
- if(i>=10&&i<=20)d=80+11*Math.sin(PI*(i-10)/10)
- let v=j===0?y+.6:j==1?max(y+1,316):min(384,277+abs(x-618)*.39)
- return px(x,v,d,clamp(x,313,892),min(v,max(y+2,clamp(247+abs(x-615)*.397,295,380)-3)),(v>354?.87:1))})
-
- // Continuous curved drum and the returns of the transitional block behind the cornice
- grid('recess',80,3,(t,r,i,j)=>{
- let u=mix(310.4,894.8,t),x=abs(u-602.5)/292.5,d=70.45+12*pow(x,5)
- let crown=326+59*pow(x,4)
- let v=j===0?max(350,crown-7):j==1?415:j==2?466:699
- let textureX=339+49*abs(sin(t*12.56))
- return px(u,v,d,textureX,448+226*r,[.42,.42,.49])})
- for(let [a,b] of [[310.4,379],[835,894.8]]){
- grid('portico',24,2,(t,r)=>{
- let u=mix(a,b,t),left=u<560,l=left?t:1-t
- let top=left?380.-54*sqrt(l):374.-51*sqrt(l)
- return px(u,mix(top,394,r),78.3,clamp(330+48*l,337,377),mix(348-l*17,354,sm(0,1,r)),.62)})}
+ rotunda()
  // Cornices and full-depth return walls
  let roofData=[[252.5,617.5,619,51.7],[273,566,670,51.75],[309,480,760,51.82],[353,377,869,51.86],[386.5,295,948.5,51.87],[393,295,940,51.85],[397,299,934,51.76],[405,306,923,51.82],[411,314,921,52.06],[416,320,917,52.21],[433,320.5,917,52.35],[436,317.5,920,52.25],[446,319,918.5,52.52],[457.7,320,917,52.72]]
  grid(k,56,roofData.length-1,(t,r,i,j)=>{
@@ -330,33 +364,13 @@ function terraces(){
 }
 
 
-function streets(){
- // The elevation atlas wraps behind the tripod. Each roofline and street corner has its own depth.
- function facade(id,a,b,roof,bottom,height,shade,details=[],lit=false){
- let dx=b[0]-a[0],dz=b[1]-a[1],len=hypot(dx,dz),l=roof[0][0],r=roof[roof.length-1][0]
- const pos=(u,v,out=0,s=1,tu=u,tv=v)=>{
- let t=(u-l)/(r-l),x=mix(a[0],b[0],t)+out*dz/len,d=mix(a[1],b[1],t)-out*dx/len
- let y=ground(d)+(bottom-v)/bottom*height
- const spill=lit?1.56/(1+.94*((x+14.48)**2+(y-2.33)**2+(d-18.42)**2)):0
- return wv(x,y,d,tu,tv,[s*shade*(.88+spill),s*shade*(.93+spill*.68),s*shade*(1.05+spill*.25)])}
- const wall=lit?Array.from({length:49},(_,i)=>{const u=mix(l,r,i/48);return [u,line(roof,u)]}):roof
- grid(id,wall.length-1,lit?48:1,(t,f,i)=>{let [u,v]=wall[i];return pos(u,mix(v+1,bottom+4,f),0,1,u,mix(v+1,bottom+2,f))})
- for(let [x1,y1,x2,y2,ext] of details){
- let points=[[x1,y1],[x2,y1],[x2,y2],[x1,y2]]
- let out=points.map(([x,y])=>pos(x,y,ext))
- quad(id,...out)
- for(let i=0;i<4;i++){
- let next=(i+1)%4
- let side=(pt,depth,s)=>pos(...pt,depth,s)
- quad(id,side(points[i],0,.41),side(points[next],0,.41),side(points[next],ext,.88),side(points[i],ext,.88))}}
- }
+function houses(cornerDepth){
  const shade=s=>[.88*s,.93*s,1.05*s]
- const laneX=22.2-34.6*1426/1942
+ const laneX=22.2-34.6*1426/1942,laneDepth=-20.7
  function cornerHouse(){
   // Unfold the last two houses in the north atlas into the lane behind
   // the low shops. Keep the eaves level and the shutters plumb.
-  const x=-11.3,d=-12.1,back=-20.7,width=9.7,h=17.65
-  facade('north',[laneX,back],[x,back],[[1440,366],[1510,335],[1596,230],[1655,210]],757,19.9,.77)
+  const x=-11.3,d=-12.1,back=laneDepth,width=9.7,h=17.65
   // Projective weight is inverse image height. The side was photographed
   // obliquely, with the far end only 500 pixels high against 729 nearby.
   grid('north',1,1,(r,t)=>{
@@ -386,53 +400,17 @@ function streets(){
   }
  }
  cornerHouse()
- facade('north',[22.2,-13.5],[laneX,-13.5],[[0,69],[225,69],[270,111],[271,232],[536,227],[622,271],[623,172],[840,170],[862,136],[992,133],[1038,239],[1206,236],[1207,57],[1426,56]],757,19.9,.82,[[1211,185,1426,208,.32],[745,479,856,529,.48],[974,524,1198,574,.55],[236,229,527,246,.25],[1266,617,1382,758,.11],[1043,582,1131,630,.11],[611,176,988,197,.24]])
- // The west crop ends in open sky past the stone quoin. Run the last
- // intact bay right up to the north wall, keeping the other bays fixed.
- const westJoin=33.1-47.1*(1500-134)/(1859-134)
- facade('west',[21.2,westJoin],[21.2,-13.5],[[1500,240],[1794,236]],789,22.3,.78)
- facade('west',[21.2,33.1],[21.2,westJoin],[[134,288],[167,352],[171,145],[268,111],[265,82],[285,73],[307,102],[447,94],[529,91],[556,127],[560,216],[652,219],[656,199],[986,193],[1040,67],[1164,58],[1189,76],[1500,77]],789,22.3,.78,[[175,330,532,358,.26],[280,530,386,583,.72],[544,429,671,468,.4],[653,201,1204,230,.34],[1193,75,1522,115,.48],[1363,395,1464,460,.65],[608,667,1182,679,.05]])
- facade('east',[-10.28,-14],[-10.28,15.62],[[130,83],[274,82],[311,153],[579,153],[580,114],[1338,116],[1342,119],[1381,120]],799,17.45,.72,[[581,530,850,568,.62],[1219,484,1306,548,.08],[130,88,267,112,.23],[580,114,1348,152,.33],[590,647,1204,664,.17],[259,153,574,168,.22]])
- // Carry exposed party walls behind the stepped rooflines. Use the same
- // ground datum as each facade at the join, even where the paving slopes.
- function endWall(id,x,d,dx,dz,top,bottom,u,v,w,light){
-  grid(id,1,1,(r,t)=>wv(x+dx*r,mix(top,bottom,t),d+dz*r,
-   mix(u,v,r),w+t*(top-bottom)*37,shade(light*(1-.23*r))))
- }
- const northTop=v=>ground(-13.5)+(756-v)*19.9/757
- endWall('north',laneX,-13.5,0,-7.2,northTop(56),-1.2,1430,1214,58,.53)
- endWall('north',22.2-34.6*1207/1942,-13.5,0,-4.7,northTop(57),11,1214,1425,58,.57)
- endWall('north',22.2,-13.5,0,-6.5,northTop(69),12,226,8,75,.58)
- const join=-14+29.62*(580-130)/1251
- endWall('east',-10.28,join,-3.7,0,ground(join)+684*17.45/799,11,588,744,116,.54)
- endWall('west',21.2,westJoin,5.4,0,ground(westJoin)+711*22.3/789,12,1499,1218,78,.54)
- // The opening behind the cafe. These returns continue the two existing
- // buildings into a recessed lane. The far end is set back another 19 m.
- facade('east',[-10.24,15.56],[-15.24,15.56],[[883,117],[1116,117]],799,17.4,.6,
-   [[883,116,1116,142,.26],[883,404,1116,413,.075],[888,658,1081,671,.1]])
- facade('east',[-15.12,11.3],[-15.12,18.99],[[1380,142],[1504,139],[1602,135],[1636,126],[1699,124],[1708,136]],799,16.9,.76,
-   [[1381,267,1708,295,.21],[1381,392,1708,401,.08],[1381,585,1708,614,.14],
-    [1408,482,1474,509,.102],[1507,483,1570,510,.102],[1610,483,1670,510,.102]],true)
- // Interrupted cornice and shuttered windows along the shaded side.
- facade('west',[-15.04,18.94],[-25.93,18.94],[[541,223],[656,218],[658,202],[987,201],[1003,223]],789,18.5,.55,
-   [[545,427,670,469,.48],[658,202,986,226,.21],[659,532,996,551,.09]],true)
- facade('north',[-25.8,18.93],[-34.6,19.94],[[627,183],[782,173],[983,163]],751,16.8,.42,
-   [[755,475,856,524,.49],[628,497,980,510,.09]])
- // Low corner opposite the cafe, then a lantern and balconies further in.
- facade('east',[-15.93,23.99],[-15.93,25.7],[[1713,112],[1790,112]],796,10.5,.52,
-   [[1713,112,1789,132,.12]])
- facade('west',[-22.64,23.96],[-15.9,24.03],[[1506,243],[1797,239]],789,13.23,.58,
-   [[1506,242,1796,259,.16],[1508,518,1796,531,.07],[1757,259,1794,784,.08]])
- facade('west',[-29.6,24.46],[-22.36,23.95],[[1206,79],[1499,73]],789,16.75,.71,
-   [[1206,76,1499,115,.26],[1372,222,1444,329,.13],[1374,466,1462,520,.54],[1400,627,1464,653,.12]])
- // Turn the upper storeys and cornice around the block above the low shop.
- facade('east',[-22.37,23.94],[-22.37,31.23],[[264,157],[496,159],[576,162]],799,18.7,.51,
-   [[265,155,575,178,.2],[266,353,575,361,.08]])
- facade('east',[-22.36,31.21],[-30.11,31.21],[[1381,145],[1705,142]],799,18.27,.46)
- facade('west',[-30.04,31.24],[-29.56,24.41],[[1505,246],[1794,240]],789,21.54,.44)
- facade('east',[-34.9,24.85],[-29.5,24.42],[[262,166],[568,167]],795,17.8,.46)
- facade('north',[-34.27,17.35],[-33.82,27.5],[[984,247],[1208,239],[1210,93],[1430,90]],751,18.6,.66,
-   [[993,524,1191,577,.44],[1214,186,1430,212,.16],[1212,493,1431,538,.1]])
+ northHouses({grid,quad,tri,ground,mix,shade,laneX,laneDepth})
+ // The measured street and west elevation show the same corner house.
+ // End the projection at its quoin and build the rest just once.
+ westHouses({grid,quad,tri,ground,mix,line,shade,corner:[X(1195,cornerDepth),cornerDepth]})
+ piazzaHouses({grid,quad,tri,ground,mix,shade})
+ frontHouses({grid,quad,tri,mix,line,px,X,V,groundV},cornerDepth)
+}
+
+function streets(){
+ const cornerDepth=31.65
+ houses(cornerDepth)
  glow(-25.31,3.3,23.93,3.65,.54)
  glow(-33.83,4.47,23.66,3.25,.43)
  // Project the neighbouring palazzo's lantern onto a six-sided iron fitting.
@@ -444,15 +422,7 @@ function streets(){
  for(const [x,y,xx,yy] of [[-15.14,2.98,-14.48,3.17],[-15.14,2.74,-14.73,3.09],[-14.48,3.17,-14.48,2.8]]){
   grid('east',8,1,(t,r)=>wv(mix(x,xx,r)+.017*cos(t*TWO)*(xx===x?1:0),mix(y,yy,r)+.018*cos(t*TWO)*(xx===x?0:1),18.42+.018*sin(t*TWO),1362,233,.61))}
  glow(-14.36,2.35,18.43,2.4,.86)
- // The short return at the opposite end of the square.
- facade('east',[23.98,31.6],[21.05,33.05],[[1716,117],[1858,117]],795,18.8,.56)
- // Both alleys run past the portico, terminating in more distant houses.
- facade('north',[-26,79],[34,79],[[0,88],[230,84],[267,232],[522,229],[618,303],[628,179],[996,173],[1007,247],[1155,240],[1210,66],[1431,57],[1436,382],[1585,242],[1942,40]],754,15,.53)
- // The dry front of the cafe's corner and the shadowed side of the palazzo
- let corner=[[-174,0,13.66],[-94,0,15.43],[-90,210,15.45],[-88,370,15.48],[-81,386,15.42],[-91,404,15.44],[-100,704,15.5]]
- grid('wide',1,corner.length-2,(t,f,i,j)=>{
- let [x,v,d]=corner[j+1],u=mix(-173.5,x,t)
- return px(u,v,d,u,min(v,578))})
+ // The return wall at the café corner now belongs to the ochre building.
  // The overhanging lamp, bracket and glow are separate from the far rooftops
  
  const stem=(a,b,c,e,w)=>grid('wide',8,1,(t,r)=>px(mix(a,c,r)+sin(t*TWO)*w,mix(b,e,r)+cos(t*TWO)*w,15.36+cos(t*TWO)*.022,-84+3*sin(t*TWO),281+2*r,.56))
@@ -462,33 +432,10 @@ function streets(){
  grid('wide',24,1,(t,s)=>px(-86+j*10+cos(TWO*t)*(radius+s),281+radius+sin(TWO*t)*(radius+s),15.35,-80,281,.66))}
  glow(X(-19,15.4),Y(307,15.4),15.2,2.24,1.25)
  glow(X(953,61.5),Y(572,61.5),61.3,7,.45)
- glow(21.06,5.79,-.13,4.9,.47);glow(-.35,6.46,-13.1,4.8,.46)
+ glow(-.35,6.46,-13.1,4.8,.46)
  
  lathe('wide',[[294,-23,-18,.065],[298,-30,-12,.14],[306,-31,-8,.18],[316,-27,-12,.13],[320,-23,-14,.09]],15.4,.76,28)
- function street(roof,depth,base,left){
- let list=[]
- for(let i=0;i<roof.length-1;i++){
- let [x,y]=roof[i],[ex,ey]=roof[i+1],n=Math.ceil(abs(ex-x)/9)||1
- for(let j=0;j<n;j++)list.push([mix(x,ex,j/n),mix(y,ey,j/n)])}
- list.push(roof.at(-1))
- let ys=[0,.25,.5,.7,.8,.9,.93,.96,1,1.025]
- grid('wide',list.length-1,1,(t,r,i)=>{let [x,v]=list[i];return px(x,mix(v,max(v,310),r),line(depth,x))});grid('street',list.length-1,ys.length-1,(t,r,i,j)=>{
- let [x,v]=list[i],d=line(depth,x),bottom=line(base,x),y=mix(max(v,310),bottom,ys[j]),tu=x,tv=min(y,bottom),l=1
- if(left&&x< -78)tu=mix(-86,-78,clamp((x+100)/22))
- if(left&&x<177)tv=min(tv,662-.068*x)
- if(left&&x>170&&y>641)tv=min(tv,643)
- 
- if(j===ys.length-1){y=groundV(d)+3;tv=y}
- if(left&&x<177)tv=min(tv,673.-.08*x)
- if(left&&x>=177&&j>=7)tv=min(tv,647)
- if(!left&&x<1113&&j>=6){tv=min(tv,665.5)}
- if(left&&x<177&&j===ys.length-1){tv=662.-.058*x;l=.61}
- if(!left&&x<1113&&j===ys.length-1){tv=662;l=.46}
- if(left&&x>157&&y>646){tv=min(tv,646);l=.75}
- return px(x,y,d,tu,max(285.6,tv),l)})
- }
- street([[-100,381],[-75,365],[-55,372],[-24,379],[0,385],[16,388],[77,414],[88,414],[89,411],[110,414],[116,423],[157,431],[159,414],[168,406],[185,407],[199,415],[197,423],[213,425],[226,431],[238,438],[245,449],[287,465],[304,476],[304,493],[309,497],[305,503],[305,518],[317,516],[327,520]],[[-102,24],[-8,26.8],[70,32],[161,40.5],[206,46.8],[245,53],[305,67],[326,71]],[[-104,694],[29,670],[150,664],[210,654],[309,643]],true)
- street([[910,480],[928,478],[936,470],[947,470],[952,480],[957,459],[1030,401],[1030,393],[1116,315],[1117,289],[1127,282],[1131,286],[1131,302],[1195,249],[1195,216],[1173,210],[1208,143],[1216,105],[1240,99],[1240,83],[1261,65]],[[910,71],[949,65.8],[1030,50],[1135,39],[1196,32.7],[1264,31.6]],[[910,661],[968,658],[1030,668],[1130,683],[1196,702],[1261,709]],false)
+
  // Continue the low travertine curb from the photograph behind the parked cars.
  const curb=[[0,-.18,.24],[0,.09,.42],[.026,.12,.84],[.24,.12,.67],[.26,.09,.43],[3,.09,.34]]
  for(const [x,start,end,dir] of [[20.82,28,46,1],[-16.25,25.6,40,-1]]){
@@ -523,40 +470,89 @@ function streets(){
 }
 
 const {mirrorTarget,reflectionSize,reflect}=window.piazzaReflection(scene,camera,eye,slope)
+// A small, fixed noise field for the cloud banks. Keep it independent of
+// the photo maps so refining the print cannot change the rest of the sky.
+function cloudField(){
+ const data=new Uint8Array(128*128)
+ let seed=42
+ for(let i=0;i<data.length;i++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  data[i]=seed>>>24
+ }
+ const field=new T.DataTexture(data,128,128,T.RedFormat)
+ field.wrapS=field.wrapT=T.RepeatWrapping
+ field.magFilter=field.minFilter=T.LinearFilter
+ field.needsUpdate=true
+ return field
+}
 function environment(){
  let sharedVert=`varying vec3 w; void main(){w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`
+ tex.cloudField=cloudField()
  const sky=new T.Mesh(new T.SphereGeometry(240,36,20),new T.ShaderMaterial({
- vertexShader:sharedVert,uniforms:{sky:{value:tex.print}},side:T.DoubleSide,depthWrite:false,
- fragmentShader:`uniform sampler2D sky;varying vec3 w;
- vec3 sampleP(vec2 st){return textureLod(sky,vec2(st.x,1.-st.y),1.85).rgb;}
+ vertexShader:sharedVert,uniforms:{sky:{value:tex.print},field:{value:tex.cloudField}},side:T.DoubleSide,depthWrite:false,
+ fragmentShader:`uniform sampler2D sky,field;varying vec3 w;
+ float billow(vec2 p){
+  vec2 f=fract(p);
+  return textureLod(field,(floor(p)+f*f*(3.-2.*f)+.5)/128.,0.).r-.5;
+ }
+ // The light comes from beyond the café. Its falloff and the cloud deck
+ // run all the way around the piazza, independent of the camera crop.
+ vec3 dawn(vec3 r,out float weather){
+  float h=max(0.,r.y);
+  float glow=exp(4.35*(dot(r,vec3(-.78,.29,-.5545))-1.));
+  vec2 p=3.45*r.xz/(h+.28);
+  mat2 turn=mat2(1.68,1.26,-1.26,1.68);
+  float drift=billow(p);
+  p=turn*p+drift;
+  float folds=billow(p)+.48*billow(turn*p);
+  p=turn*turn*p;
+  float wisps=billow(p)+.52*billow(turn*p);
+  folds+=.23*wisps;
+  weather=.62*drift+.31*folds;
+  float ridge=.405+.31*weather+.035*r.x;
+  float depth=ridge-h;
+  // A veil across the lit edge rolls into a denser, darker underside.
+  float cloud=.72*smoothstep(-.052,.070,depth)+.28*smoothstep(-.16,.09,depth);
+  float rim=1.-smoothstep(-.02,.126,depth+.024*wisps);
+  // Display colours fitted to clear sky, cloud tops and shadow in print 42.
+  vec3 blue=vec3(3.,21.,49.)+vec3(-3.,30.,66.)*(1.-h)+vec3(-1.,29.,51.)*glow;
+  vec3 grey=vec3(16.,34.,67.)+vec3(16.,14.,18.)*glow+vec3(9.,16.,26.)*rim;
+  blue+=vec3(4.,7.,10.)*weather;
+  grey+=vec3(4.,7.,11.)*(folds+.48*wisps);
+  return mix(blue,grey,cloud)/255.;
+ }
+ // Ease the sample into clean sky before reaching the lamp, roofs or
+ // edge of the image. The mapping has a continuous slope at each end.
+ float inset(float x,float lo,float hi,float k){
+  float a=max(0.,lo+k-x),b=max(0.,x-hi+k);
+  return x+a*a/(a+k)-b*b/(b+k);
+ }
+ vec3 cloudDetail(vec3 r,float weather,float spill){
+  vec2 st=(r.xy/max(.2,-r.z)*vec2(${F.toFixed(6)},-${F.toFixed(6)})+vec2(${CX.toFixed(6)},${CY.toFixed(6)}))/vec2(1240.,826.77);
+  st+=spill*weather*vec2(.09,.14);
+  float x=inset(st.x,.041,.918,.068);
+  float cap=.25+.13*smoothstep(.13,.28,abs(x-.48))-.116*smoothstep(.78,.924,x);
+  float y=inset(st.y,.004,cap,.055);
+  // The two samples meet behind the real 3D obelisk. Scale the blur
+  // with the available print so the entry and detail maps agree.
+  float lod=log2(float(textureSize(sky,0).x)/1030.)+1.9*spill;
+  vec2 a=vec2(inset(x,0.,.614,.025),1.-y);
+  vec2 b=vec2(inset(x,.67,1.,.025),1.-y);
+  return mix(textureLod(sky,a,lod).rgb,textureLod(sky,b,lod).rgb,smoothstep(.588,.703,x));
+ }
  void main(){
- vec3 r=normalize(w-cameraPosition);
- vec2 st=(r.xy/max(.001,-r.z)*vec2(${F.toFixed(6)},-${F.toFixed(6)})+vec2(${CX.toFixed(6)},${CY.toFixed(6)}))/vec2(1240.,826.77);
- float h=clamp(r.y,0.,1.);
- vec2 uv=vec2(.29+.277*sin(4.1*r.x-2.89*r.z+.91*sin(r.y*8.)),.172+.08*cos(4.1*r.z-3.*r.y+1.+sin(6.*r.x)));
- vec3 bg=textureLod(sky,vec2(uv.x,1.-uv.y),4.8).rgb*vec3(.85,.77,.84);
- bg=mix(bg,vec3(.029,.090,.22),smoothstep(.43,.96,h));
- float sy=clamp(st.y,0.,.462);
- float sx=clamp(st.x,.025,.929);
- sx=max(sx,.095*smoothstep(.236,.34,sy));
- if(sx>.618&&sx<.675){
- float t=smoothstep(.618,.675,sx);
- sx=mix(.617,.675,step(.5,t));}
- float cap=.258+.137*smoothstep(.15,.29,abs(sx-.48));
- cap=min(cap,.27+.12*(1.-smoothstep(.813,.921,sx)));
- vec2 c=vec2(sx,min(cap,sy));
- if(st.y>cap)c.y=cap-.074*smoothstep(cap,cap+.16,st.y);
- vec3 col=sampleP(c);
- float boundary=smoothstep(.90,.945,st.x)+1.-smoothstep(.012,.084,st.x)+smoothstep(cap-.012,cap+.04,st.y)+1.-smoothstep(-.016,.007,st.y);
- col=mix(col,textureLod(sky,vec2(c.x,1.-c.y),4.7).rgb,clamp(boundary,0.,1.));
- if(st.x>.61&&st.x<.68){
- vec3 repl=mix(sampleP(vec2(.610,c.y)),sampleP(vec2(.68,c.y)),smoothstep(.610,.68,st.x));
- col=mix(col,repl,smoothstep(.61,.623,st.x)*(1.-smoothstep(.665,.68,st.x)));}
- float m=smoothstep(-.122,.05,st.x)*(1.-smoothstep(.945,1.12,st.x))*smoothstep(-.16,.006,st.y)*(1.-smoothstep(cap+.04,cap+.27,st.y))*step(r.z,-.001);
- col=mix(bg,col,m);
- 
- 
- gl_FragColor=vec4(col,1.);}`}))
+  vec3 r=normalize(w-cameraPosition);
+  float weather;
+  vec3 col=dawn(r,weather);
+  // Retain the photographed clouds in a soft arc around the dome.
+  // A single angular distance avoids four independently visible edges.
+  vec3 delta=r-vec3(.024,.424,-.90534);
+  delta.y*=4.;
+  float detail=1.-smoothstep(.095,.65,dot(delta,delta)+.12*weather);
+  if(detail>0.)col=mix(col,cloudDetail(r,weather,1.-detail),detail);
+  // One display level of static grain breaks up banding in the dark blues.
+  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  gl_FragColor=vec4(col+(noise-.5)/255.,1.);}`}))
  sky.renderOrder=10;scene.add(sky)
  // Keep the original grid at every change of grade. The coplanar
  // outskirts need only their endpoints, with the same world-space UVs.
@@ -575,10 +571,9 @@ function environment(){
   const x=xs[i%xs.length],d=ds[Math.floor(i/xs.length)]
   a.setXYZ(i,x,streetHeight(x,d),-d)
  }
- const floor=new T.Mesh(g,new T.ShaderMaterial({uniforms:{mirror:{value:mirrorTarget.texture},resolution:{value:reflectionSize},ext:{value:tex.wide},stone:{value:tex.basalt},cobbles:{value:tex.stones},tm:time,raining:{value:0},wetGain:{value:1}},
+ const floor=new T.Mesh(g,new T.ShaderMaterial({uniforms:{mirror:{value:mirrorTarget.texture},resolution:{value:reflectionSize},ext:{value:tex.wide},stone:{value:tex.basalt},cobbles:{value:tex.stones},tm:time},
  vertexShader:sharedVert,
- fragmentShader:`varying vec3 w;uniform sampler2D ext,stone,cobbles,mirror;uniform vec2 resolution;uniform float tm,raining,wetGain;
- ${window.rainRipples}
+ fragmentShader:`varying vec3 w;uniform sampler2D ext,stone,cobbles,mirror;uniform vec2 resolution;uniform float tm;
    float sq(float x){return x*x;}
  float spec(vec3 light,vec3 v,vec3 n,float width){
  vec3 L=light-w;
@@ -598,8 +593,7 @@ function environment(){
  float adj=texture2D(stone,uv+vec2(-.001,.002)).r;
  float g=texture2D(stone,p*.081).r;
  float gloss=clamp((h-.082)*3.7,0.,1.);
- vec2 rip=raining > 0. ? .092*rainImpact(p,tm):vec2(0.);
- vec3 n=normalize(vec3(clamp((h-alt)*1.45,-.4,.4)+rip.x,1.,clamp((adj-h)*1.2-.044,-.4,.4)+rip.y));
+ vec3 n=normalize(vec3(clamp((h-alt)*1.45,-.4,.4),1.,clamp((adj-h)*1.2-.044,-.4,.4)));
  
  vec3 diffuse=(vec3(.056,.045,.049)+wet*.43)*(.42+h*1.66+g*.53);
  float dark=1.-.34*(1.-smoothstep(6.4,9.0,length(p-vec2(5.51,20.48))));
@@ -670,7 +664,6 @@ function environment(){
  vec3 mir=textureLod(mirror,clamp(screen+offset,.003,.997),1.45+1.5*(1.-gloss)).rgb;
  float fr=pow(1.-clamp(dot(n,view),0.,1.),1.7);
  reflected+=mir*mir*(.105+fr*.46)*edge*wetness;
- reflected*=wetGain;
  vec3 col=diffuse+reflected+vec3(.013,.022,.046)*pow(1.-max(0.,view.y),3.)*gloss;
  float mask=smoothstep(-173.,-126.,st.x)*(1.-smoothstep(1220.,1257.,st.x))*(1.-smoothstep(871.,976.,st.y))*smoothstep(1.,2.,p.y);
  float limit=709.+smoothstep(392.,510.,st.x)*70.-smoothstep(1160.,1340.,st.x)*15.;
@@ -693,71 +686,28 @@ function environment(){
  gl_FragColor=vec4(shade*mix(col,actual+move*reflected*.24,mask),1.);
  }`}))
  scene.add(floor)
+ // The shared piazza mirror hides this surface while rendering the reflected scene.
  scene.userData.surface=floor
 }
-function makeRain(){
- let lines=[],seed=973
- const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
- for(let i=0;i<3600;i++){
- let x=rand()*26-13,y=rand()*12,z=rand()*26-13
- lines.push(x,y,z,x+.013,y-.11-rand()*.09,z)}
- const geom=new T.BufferGeometry()
- geom.setAttribute('position',new T.Float32BufferAttribute(lines,3))
- const rain=new T.LineSegments(geom,new T.ShaderMaterial({
- transparent:true,depthWrite:false,blending:T.AdditiveBlending,
- uniforms:{tm:time},vertexShader:`uniform float tm;varying float alpha;
- void main(){vec3 p=position;vec3 o=cameraPosition;
- p.xz=mod(p.xz-o.xz+vec2(tm*.45,0.)+13.,26.)-13.;
- p.y=mod(p.y-tm*6.,12.)-2.;
- float r=length(p);
- alpha=.124*smoothstep(.6,2.,r)*(1.-smoothstep(5.,12.,r))*smoothstep(-1.5,-.4,p.y);
- gl_Position=projectionMatrix*viewMatrix*vec4(p+o,1.);}`,
- fragmentShader:`varying float alpha;void main(){gl_FragColor=vec4(.75,.81,.93,alpha);}`}))
- rain.frustumCulled=false;rain.visible=false;scene.add(rain);scene.userData.rain=rain
-}
-
-
 const coarse=matchMedia('(pointer: coarse)').matches,keys=new Set(),info=$('info'),hint=$('hint')
 const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
 let state=originalPose(),walking=false,go=null
 let vel=[0,0],hintTimer,clean=false,frame=0,dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
 let vw=innerWidth,vh=innerHeight,density=1
-const tip=$('orientation')
-let portrait=false,dismissed=false,tipTimer,hideTimer
-function hideTip(){
- clearTimeout(tipTimer);tip.classList.add('closing')
- hideTimer=setTimeout(()=>{tip.hidden=true},360)
-}
-function checkOrientation(){
- const next=vh>vw
- if(!ready||body.classList.contains('arriving')||next===portrait)return
- portrait=next
- clearTimeout(tipTimer);clearTimeout(hideTimer)
- if(!portrait||dismissed){tip.hidden=true;return}
- tip.classList.remove('closing');tip.hidden=false
- tipTimer=setTimeout(hideTip,8500)
-}
-$('dismiss').onclick=()=>{dismissed=true;hideTip()}
 
 // Fade in at the photograph's camera position. Only visitor input moves the lens.
 function finishEntrance(){
  body.classList.remove('arriving')
- checkOrientation()
 }
 $('dock').addEventListener('animationend',e=>{
  if(e.target===$('dock')&&e.animationName==='arrive')finishEntrance()
 })
-function lens(){
- const s=clamp(vw/vh,.7,2.05)
- let scale=vh/FH*min(1,1.86/s)*mix(.74,1,sm(.53,1.40,s))
- if(vw/vh>2.05)scale*=min(1.26,Math.sqrt(vw/vh/2.05))
- return {scale,center:mix(659,620,sm(.55,1.27,s))}
-}
 function cameraSetup(){
  const {x,d,yaw,pitch,zoom}=state
  camera.position.set(x,streetHeight(x,d)+eye,-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
- const {scale,center}=lens(),f=F*scale*zoom*(lab?.settings.lens??1)
- let o=vw*.5-(center-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F
+ // Fit the photograph at every position. Walking changes perspective through parallax alone.
+ const f=F*min(vw/FW,vh/FH)*zoom
+ const o=vw*.5-(FW/2-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F
  const q=.047/f
  camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,.047,330)
  camera.projectionMatrixInverse.copy(camera.projectionMatrix);camera.projectionMatrixInverse.invert()
@@ -765,7 +715,6 @@ function cameraSetup(){
 }
 function size(){
  vw=innerWidth;vh=innerHeight
- checkOrientation()
  let maxpix=coarse?2120000:4160000
  density=min(devicePixelRatio,coarse?1.85:2,sqrt(maxpix/(vw*vh)))*quality
  renderer?.setSize(Math.round(vw*density),Math.round(vh*density),false)
@@ -784,7 +733,7 @@ function showKeys(){
 function clearMotion(){keys.clear();showKeys();vel=[0,0];navigation.reset();go=null;dirty=2}
 function interrupt(){if(go)vel=[0,0];go=null;message('');dirty=2}
 function enter(initial=false){
- if(failed){showError();return}
+ if(failed)return
  if(!ready){want='walk';return}
  if(walking)return
  clearMotion();toggleClean(false);walking=true;state=originalPose()
@@ -795,7 +744,6 @@ function enter(initial=false){
 }
 function home(){
  if(info.open)info.close()
- if(ready&&scene.userData.rain.visible)rain()
  want=false;walking=false;clearMotion();toggleClean(false);state=originalPose()
  body.classList.remove('walk','opening')
  finishEntrance()
@@ -806,14 +754,19 @@ function home(){
   draw()
  }
 }
+// Keep the cafe and the side streets at middle distance. Open out around
+// both sides of the fountain and narrow again toward the portico columns.
+function paving(x,d,from){
+ d=MuseumVisit.approachEdge(from?.d??d,d,-4.8,41.25,2.5)
+ const left=-5.65+.7*sm(4.8,9.7,d)+1.85*sm(29,41,d)
+ const right=10.2+5.7*sm(1,12,d)-3.1*sm(24.7,29.1,d)-4.95*sm(29.1,41,d)
+ return [MuseumVisit.approachEdge(from?.x??x,x,left,right,1.55),d]
+}
 function navigate(dx,dz){
- let x=clamp(state.x+dx,-7.5,16.2),z=clamp(state.d+dz,-8.5,42.4)
- x=max(x,-7.5+2.38*sm(4.8,9.7,z)*(1-sm(23.4,27.4,z)))
+ let [x,z]=paving(state.x+dx,state.d+dz,state)
  let a=x-FX,b=z-D,r=hypot(a,b)
  let minDist=max(8.66, min(9.96,7.16*r/max(.001,abs(a),abs(b))))
  if(r<minDist){x=FX+a*minDist/r;z=D+b*minDist/r}
- x=clamp(x,-7.5,16.2);z=clamp(z,-8.5,42.4)
- x=min(x,16.2-3.2*sm(25.6,29.1,z)*(1-sm(35.6,40,z)))
  let delta=hypot(state.x-x,state.d-z)
  state.x=x;state.d=z;dirty=2
  return delta
@@ -821,13 +774,13 @@ function navigate(dx,dz){
 function step(dt){
  const key=s=>keys.has(s)?1:0
  if(!go){
-  MuseumVisit.walk(dt*(lab?.settings.speed??1),keys,navigation,state.yaw,navigate)
+  MuseumVisit.walk(dt,keys,navigation,state.yaw,navigate)
  }else{
   // Double-tap travel has its own eased approach, like the museum.
   let vx=0,vz=0
   let a=go[0]-state.x,b=go[1]-state.d,r=hypot(a,b)
   if(r<.12){go=null}
-  else{let rate=3.85*(lab?.settings.speed??1)*min(1,r);vx=rate*a/r;vz=rate*b/r}
+  else{let rate=3.85*min(1,r);vx=rate*a/r;vz=rate*b/r}
   const f=1-Math.exp(-dt*12)
   vel=[mix(vel[0],vx,f),mix(vel[1],vz,f)]
   if(hypot(...vel)>.003&&navigate(vel[0]*dt,vel[1]*dt)<dt*.06)go=null
@@ -836,12 +789,31 @@ function step(dt){
  let turn=key('KeyE')-key('KeyQ'),up=key('PageUp')-key('PageDown')
  if(turn||up){state.yaw+=turn*dt*1.16;state.pitch=clamp(state.pitch+up*dt,-1.54,1.03);dirty=2}
 }
+const credit=$('spark-credit')
+function startEffects(){
+ MuseumVisit.afterEntry(async ()=>{
+  if(disposed)return
+  try{
+   const {createSplats}=await import('./splats/layer.js?v=3')
+   if(disposed)return
+   const onDirty=MuseumVisit.motionEnabled?undefined:()=>{if(!disposed)dirty=3}
+   const layer=await createSplats(scene,renderer,camera,{image:paper,...cal,onDirty})
+   if(disposed){layer.dispose();return}
+   effects=layer
+   dirty=3
+  }catch(error){console.warn('Optional spray unavailable',error)}
+ })
+}
 function draw(){
  cameraSetup()
  if(dirty>0)reflect(renderer)
- lab?.beforeDraw(time.value)
+ effects?.update(time.value)
  renderer.render(scene,camera)
- lab?.afterDraw(state,dirty>0||scene.userData.rain.visible)
+ // Wait for Spark's first active buffer before displaying the credit.
+ if(credit.hidden&&effects?.activeCount>0){
+  credit.textContent='Spark.js renders the fountain spray and lamp glow with '+effects.activeCount+' Gaussian splats.'
+  credit.hidden=false
+ }
  dirty--
  const distance=hypot(state.x,state.d)
  let text=distance<.06?'Camera position':distance.toFixed(1)+' m from camera'
@@ -850,12 +822,13 @@ function draw(){
 function animate(t){
  frame=requestAnimationFrame(animate)
  let dt=clamp((t-clock)*.001,0,.06);clock=t
- if(!ready||!walking||info.open||lab?.paused()||document.hidden)return
- navigation.step(dt,t);step(dt);time.value+=dt
- let moving=dirty>0||scene.userData.rain.visible
+ if(!ready||!walking||info.open||document.hidden)return
+ navigation.step(dt,t);step(dt)
+ if(MuseumVisit.motionEnabled)time.value+=dt
+ let moving=dirty>0
  // Retain the museum's idle rate except at the fountain, where small droplets need smooth motion.
- const spray=lab?.settings.spark&&lab.settings.strength>0&&hypot(state.x-FX,state.d-D)<14
- if(!moving&&t-prevDraw<(spray?32:95))return
+ const spray=hypot(state.x-FX,state.d-D)<14
+ if(!moving&&(!MuseumVisit.motionEnabled||t-prevDraw<(spray?32:95)))return
  if(moving&&t>walkStart+1800&&dt>0){
  dtAvg=mix(dtAvg||dt,dt,.045)
  if(dtAvg>.027&&quality>.68&&t-mp>3500){mp=t;quality*=.88;size();dtAvg=.018}}
@@ -868,10 +841,10 @@ function target(x,y){
  let angle=dir.y-slope*dir.z
  if(angle>-.035){message('Choose a spot on the paving.',1900);return}
  let u=min(35,-eye/angle)
- interrupt();go=[camera.position.x+dir.x*u,-camera.position.z-dir.z*u]
+ interrupt();go=paving(camera.position.x+dir.x*u,-camera.position.z-dir.z*u)
 }
 const navigation=MuseumVisit.controls(can,{
- active:()=>walking&&!info.open&&!lab?.paused(),
+ active:()=>walking&&!info.open,
  change(){interrupt()},
  rotate(turn,tilt){
   state.yaw+=turn
@@ -881,11 +854,7 @@ const navigation=MuseumVisit.controls(can,{
  tap(){if(clean){toggleClean(false);return false}},
  target
 })
-can.onwheel=e=>{if(!walking||e.ctrlKey||lab?.paused())return;e.preventDefault();interrupt();state.zoom=clamp(state.zoom*Math.exp(-e.deltaY*.0012),.8,1.6);dirty=3}
-function rain(){
- if(!ready)return
- let r=scene.userData.rain;r.visible=!r.visible
- $('rain').setAttribute('aria-pressed',r.visible);scene.userData.surface.material.uniforms.raining.value=+r.visible;dirty=2}
+can.onwheel=e=>{if(!walking||e.ctrlKey)return;e.preventDefault();interrupt();state.zoom=clamp(state.zoom*Math.exp(-e.deltaY*.0012),.8,1.6);dirty=3}
 async function full(){
  try{
  if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
@@ -898,13 +867,13 @@ function help(){
  if(info.open)info.close()
  else info.showModal()}
 $('enter').onclick=()=>enter()
-$('rain').onclick=()=>{rain();can.focus({preventScroll:true})};$('home').onclick=home;$('fs').onclick=full;$('help').onclick=help
+$('home').onclick=home;$('fs').onclick=full;$('help').onclick=help
 $('clean').onclick=()=>toggleClean();$('close').onclick=help
 info.onclick=e=>{if(e.target===info){let b=info.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)info.close()}}
 document.addEventListener('fullscreenchange',()=>{body.classList.toggle('fullscreen',!!document.fullscreenElement);size()})
 if(!document.documentElement.requestFullscreen&&!document.documentElement.webkitRequestFullscreen)$('fs').style.display='none'
 window.addEventListener('keydown',e=>{
- if(e.altKey||e.metaKey||e.ctrlKey||info.open||lab?.paused()||e.target.closest?.('input,select,textarea'))return
+ if(e.altKey||e.metaKey||e.ctrlKey||info.open||e.target.closest?.('input,select,textarea'))return
  const name=e.code
  if(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowLeft','ArrowRight','ArrowDown','PageUp','PageDown','ShiftLeft','ShiftRight'].includes(name)){
  if(name.startsWith('Shift')){keys.add(name);showKeys();return}
@@ -913,8 +882,11 @@ window.addEventListener('keydown',e=>{
  if(walking){interrupt();keys.add(name);showKeys()}return}
  if(e.repeat)return
  if(name==='KeyH')toggleClean()
- if(name==='KeyT'&&walking)rain()
- if(name==='KeyR')home()
+ if(name==='KeyR'&&walking){
+  clearMotion()
+  state.pitch=0
+  state.zoom=1
+ }
  if(name==='KeyF')full()
  if(name==='Slash')help()
  if(name==='Escape'&&clean)toggleClean(false)
@@ -922,7 +894,14 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('keyup',e=>{if(keys.delete(e.code))showKeys()});window.addEventListener('blur',clearMotion)
 window.addEventListener('resize',size)
-function showError(){failed=true;ready=false;home();$('notice').style.display='block';$('notice').textContent='The walk needs WebGL 2. Open this file in Safari or Chrome with hardware acceleration enabled.'}
+function showError(error){
+ failed=true;ready=false;home()
+ const notice=$('notice')
+ notice.style.display='block'
+ notice.textContent=!error||/webgl.*context/i.test(error.message)
+  ? 'The walk needs WebGL 2. Enable hardware acceleration or use a browser that supports WebGL 2.'
+  : 'The piazza could not load. Refresh to try again.'
+}
 $('cover').addEventListener('click',()=>{if(!walking)toggleClean()})
 async function load(){
  try{
@@ -933,23 +912,24 @@ async function load(){
  const sources=Object.fromEntries(Object.entries(atlas.maps).map(([key,map])=>[key,mobile&&map.mobile?map.mobile:map.src]))
  renderer=new T.WebGLRenderer({canvas:can,alpha:false,antialias:true,powerPreference:'high-performance'})
  renderer.setClearColor(0x101e32)
- for(const [key,bitmap] of await WalkMaps.first(sources)){
+ const images=await WalkMaps.first(sources)
+ if(disposed)return
+ for(const [key,bitmap] of images){
  let map=tex[key]=new T.Texture(bitmap);map.needsUpdate=true
  if(key==='basalt'||key==='stones'){map.wrapS=map.wrapT=T.MirroredRepeatWrapping;map.anisotropy=4}
  else map.anisotropy=coarse?2:4
  }
  size();lettering()
  const columns=await loadColumns(T,scene,facadeMaterial,cal).catch(e=>{console.warn('Using JS columns',e);return null})
- temple(columns);fountain();streets();lamps.build();build(scene,facadeMaterial);environment();makeRain()
- lab=mountLab({scene,camera,renderer,cal,atlas,mobile,paper,columns,can,time,
-   refresh(){dirty=3},
-   stop:clearMotion,
-   getPose:()=>({...state}),
-   pose(next){if(!walking)enter();clearMotion();state={...next};dirty=3},
-   renderTest:draw,
-   focus(){can.focus({preventScroll:true})}
- })
+ if(disposed){
+  // loadColumns may have appended the mesh after pagehide traversed this scene.
+  if(columns){scene.remove(columns);columns.geometry.dispose();columns.material.dispose()}
+  return
+ }
+ temple(columns);fountain();streets();lamps.build();build(scene,facadeMaterial);environment()
+ startEffects()
  await MuseumVisit.standby(draw)
+ if(disposed)return
  ready=true
  can.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;showError()})
  can.addEventListener('webglcontextrestored',()=>{failed=false;$('notice').style.display='none';ready=true;home()})
@@ -957,16 +937,25 @@ async function load(){
  if(pending)enter(pending===true)
  else draw()
  body.classList.add('loaded');body.classList.remove('opening')
- checkOrientation()
  frame=requestAnimationFrame(animate)
  WalkMaps.detail(tex,()=>{dirty=3},{sources,print:atlas.maps.print.src})
- }catch(e){if(MuseumVisit.embedded)throw e;console.error(e);showError();$('notice').textContent='Walk failed to start. '+e.message}
+ }catch(e){
+  if(disposed)return
+  if(MuseumVisit.embedded)throw e
+  console.error(e)
+  showError(e)
+ }
 }
 MuseumVisit.connect(load)
-window.addEventListener('pagehide', () => {
- if (!MuseumVisit.embedded) return
+window.addEventListener('pagehide', event => {
+ if(event.persisted||disposed)return
+ disposed=true
+ ready=false
  cancelAnimationFrame(frame)
- lab?.dispose();renderer?.dispose()
-}, {once:true})
+ clearTimeout(hintTimer)
+ effects?.dispose()
+ mirrorTarget.dispose()
+ MuseumVisit.release(scene,tex,renderer)
+})
 })();
 

@@ -41,7 +41,7 @@ window.museumCollection = {
     "Valley Afterglow",
     "Castle Above the Trees",
     "Colosseum at Blue Hour",
-    "Rain at the Pantheon",
+    "Pantheon at Dawn",
     "Whiteout",
     "Silver Edge",
     "At the Water’s Edge",
@@ -66,7 +66,12 @@ window.museumCollection = {
     "Valley in Reflection",
     "Folded Gold",
     "The Keyhole",
-    "Headlights Under Stars"
+    "Headlights Under Stars",
+    "Stay",
+    "At Ease",
+    "All Attention",
+    "Trevi at Blue Hour",
+    "Bixby Bridge"
   ],
   "displaySizes": [
     [
@@ -336,11 +341,32 @@ window.museumCollection = {
     [
       4300,
       3381
+    ],
+    [
+      2000,
+      3000
+    ],
+    [
+      2868,
+      4300
+    ],
+    [
+      2868,
+      4300
+    ],
+    [
+      4300,
+      2868
+    ],
+    [
+      2999,
+      2000
     ]
   ],
   "previews": {
     "width": 3528,
-    "height": 3480,
+    "height": 3984,
+    "studioSlots": 5,
     "tiles": [
       [
         12,
@@ -743,7 +769,43 @@ window.museumCollection = {
         1023,
         480,
         377
+      ],
+      [
+        12,
+        3492,
+        320,
+        480
+      ],
+      [
+        516,
+        3492,
+        320,
+        480
+      ],
+      [
+        1020,
+        3492,
+        320,
+        480
+      ],
+      [
+        1524,
+        3492,
+        480,
+        320
+      ],
+      [
+        2028,
+        3492,
+        480,
+        320
       ]
     ]
+  },
+  "offDisplay": [
+    57
+  ],
+  "captions": {
+    "72": "Big Sur 2025"
   }
 };

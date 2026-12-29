@@ -10,50 +10,12 @@ const tex={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
 const streetHeight=()=>-eye
 let world
 const {mirrorTarget,reflectionSize,reflect}=window.piazzaReflection(scene,camera,eye,slope)
-function makeRain(){
- let lines=[],seed=973
- const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
- for(let i=0;i<3600;i++){
- let x=rand()*26-13,y=rand()*12,z=rand()*26-13
- lines.push(x,y,z,x+.013,y-.11-rand()*.09,z)}
- const geom=new T.BufferGeometry()
- geom.setAttribute('position',new T.Float32BufferAttribute(lines,3))
- const rain=new T.LineSegments(geom,new T.ShaderMaterial({
- transparent:true,depthWrite:false,blending:T.AdditiveBlending,
- uniforms:{tm:time},vertexShader:`uniform float tm;varying float alpha;
- void main(){vec3 p=position;vec3 o=cameraPosition;
- p.xz=mod(p.xz-o.xz+vec2(tm*.45,0.)+13.,26.)-13.;
- p.y=mod(p.y-tm*6.,12.)-2.;
- float r=length(p);
- alpha=.124*smoothstep(.6,2.,r)*(1.-smoothstep(5.,12.,r))*smoothstep(-1.5,-.4,p.y);
- gl_Position=projectionMatrix*viewMatrix*vec4(p+o,1.);}`,
- fragmentShader:`varying float alpha;void main(){gl_FragColor=vec4(.75,.81,.93,alpha);}`}))
- rain.frustumCulled=false;rain.visible=false;scene.add(rain);scene.userData.rain=rain
-}
-
-
 const player=new PhotoWalk()
 const {coarse,keys,info}=player
 const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
 let departure=0,state=originalPose(),walking=false,entrance=null,go=null
 let vel=[0,0],dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
 let vw=innerWidth,vh=innerHeight,density=1
-const tip=$('orientation')
-let portrait=false,dismissed=false,tipTimer,hideTimer
-function hideTip(){
- clearTimeout(tipTimer);tip.classList.add('closing')
- hideTimer=setTimeout(()=>{tip.hidden=true},360)
-}
-function checkOrientation(){
- const next=vh>vw
- if(!player.ready||entrance||next===portrait)return
- portrait=next
- clearTimeout(tipTimer);clearTimeout(hideTimer)
- if(!portrait||dismissed){tip.hidden=true;return}
- tip.classList.remove('closing');tip.hidden=false
- tipTimer=setTimeout(hideTip,8500)
-}
-$('dismiss').onclick=()=>{dismissed=true;hideTip()}
 
 // Keep the museum timing while crossing eight metres of the piazza. The dolly offsets only the rendered camera,
 // leaving the visitor's movement and look controls live during the reveal.
@@ -61,7 +23,6 @@ function finishEntrance(){
  entrance=null
  body.classList.remove('arriving')
  dirty=3
- checkOrientation()
 }
 function stepEntrance(now){
  if(!entrance)return
@@ -82,7 +43,9 @@ function cameraSetup(remaining=0){
  d-=8*remaining
  zoom*=1-.19*remaining
  camera.position.set(x,streetHeight(x,d)+eye,-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
- const {scale,center}=lens(),f=F*scale*zoom
+ const walk=lens()
+ const {scale,center}=MuseumVisit.frameLens(vw,vh,FW,FH,walk.scale,walk.center,hypot(state.x,state.d))
+ const f=F*scale*zoom
  let o=vw*.5-(center-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F
  const q=.047/f
  camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,.047,330)
@@ -92,7 +55,6 @@ function cameraSetup(remaining=0){
 }
 function size(){
  vw=innerWidth;vh=innerHeight
- checkOrientation()
  let maxpix=coarse?2120000:4160000
  density=min(devicePixelRatio,coarse?1.85:2,sqrt(maxpix/(vw*vh)))*quality
  player.renderer?.setSize(Math.round(vw*density),Math.round(vh*density),false)
@@ -113,17 +75,23 @@ function enter(initial=false){
 }
 function home(){
  if(info.open)info.close()
- if(player.ready&&scene.userData.rain.visible)rain()
  player.want=false;walking=false;clearMotion();player.toggleClean(false);state=originalPose();departure=0
  body.classList.remove('walk','opening')
  finishEntrance()
  $('dist').textContent='Camera position'
  if(player.ready)draw()
 }
+// Keep a full circuit of the Barcaccia, with room behind both prows.
+// Pull the corners back from the cafe, bollards and first bank of azaleas.
+function paving(x,d,from){
+ x=MuseumVisit.approachEdge(from?.x??x,x,-13.65,11.8,1.35)
+ const apron=18.25-2.6*sm(4.8,10,-x)-1.6*sm(6,12,x)
+ return [x,MuseumVisit.approachEdge(from?.d??d,d,-5.25,apron,1.45)]
+}
 // The raised rim is longer and wider on the staircase side. Resolve contact
 // along the outward normal so walking diagonally slides along the stone.
 function navigate(dx,dz){
- let x=clamp(state.x+dx,-15,14.8),z=clamp(state.d+dz,-8.55,19.85)
+ let [x,z]=paving(state.x+dx,state.d+dz,state)
  const {cx,cz,c,s}=world.pool
  let a=(x-cx)*c+(z-cz)*s,b=(z-cz)*c-(x-cx)*s
  const A=9.27,B=b>0?5.83:4.22
@@ -133,8 +101,6 @@ function navigate(dx,dz){
    a+=nx*m;b+=nz*m
    x=cx+a*c-b*s;z=cz+b*c+a*s
  }
- z=min(z,19.85-3.3*sm(5.4,10,-x))
- x=max(x,-15+2.1*sm(10,17,z))
  let delta=hypot(state.x-x,state.d-z)
  state.x=x;state.d=z;dirty=2
  return delta
@@ -150,8 +116,7 @@ function pathTo(x,d){
  const dist=(a,b)=>hypot(a[0]-b[0],a[1]-b[1])
  const radial=([a,b])=>hypot(a/9.27,b/(b>0?5.83:4.22))
  const start=local(state.x,state.d)
- x=clamp(x,-15,14.8);d=clamp(d,-8.55,19.85-3.3*sm(5.4,10,-x))
- x=max(x,-15+2.1*sm(10,17,d))
+ ;[x,d]=paving(x,d)
  let end=local(x,d)
  function clear(a,b){
   let n=Math.ceil(dist(a,b)*4)
@@ -228,16 +193,18 @@ function animate(t){
  player.frame=requestAnimationFrame(animate)
  let dt=clamp((t-clock)*.001,0,.06);clock=t
  if(!player.ready||!walking||info.open||document.hidden)return
- stepEntrance(t);player.navigation.step(dt,t);step(dt);time.value+=dt
- // Finish the handoff even after a short tap. Stopping mid-pace should
- // never leave the print half visible over the model.
- if(departure<1&&(departure>0||hypot(state.x,state.d)>.01)){
-  departure=MuseumVisit.motionEnabled?min(1,departure+dt/.205):1
+ stepEntrance(t);player.navigation.step(dt,t);step(dt)
+ if(MuseumVisit.motionEnabled)time.value+=dt
+ // Settle on a single view after a tap, including when walking back
+ // inside the same tolerance as the camera position indicator.
+ const goal=hypot(state.x,state.d)<.06?0:1
+ if(departure!==goal){
+  const fade=MuseumVisit.motionEnabled?dt/.205:1
+  departure=goal?min(1,departure+fade):max(0,departure-fade)
   dirty=2
  }
- let moving=dirty>0||scene.userData.rain.visible
- if(!moving&&t-prevDraw<(MuseumVisit.motionEnabled?33:95))return
- if(!MuseumVisit.motionEnabled&&!scene.userData.rain.visible)time.value=0
+ let moving=dirty>0
+ if(!moving&&(!MuseumVisit.motionEnabled||t-prevDraw<33))return
  if(moving&&t>walkStart+1800&&dt>0){
  dtAvg=mix(dtAvg||dt,dt,.045)
  if(dtAvg>.027&&quality>.68&&t-mp>3500){mp=t;quality*=.88;size();dtAvg=.018}}
@@ -252,13 +219,9 @@ function target(x,y){
  let u=min(35,-eye/angle)
  interrupt();go=pathTo(camera.position.x+dir.x*u,-camera.position.z-dir.z*u)
 }
-function rain(){
- if(!player.ready)return
- let r=scene.userData.rain;r.visible=!r.visible
- $('rain').setAttribute('aria-pressed',r.visible);scene.userData.surface.material.uniforms.raining.value=+r.visible;dirty=2}
 
 player.mount({
-  id:'spanish-steps', scene,camera,tex,size,draw,animate,checkOrientation,enter,home,rain,
+  id:'spanish-steps', scene,camera,tex,size,draw,animate,enter,home,
   interrupt,target,clearMotion,
   get state(){return state},
   get walking(){return walking},
@@ -271,7 +234,6 @@ player.mount({
   },
   build(){
     world=window.makePiazza({T,scene,tex,time,eye,F,CX,CY,FW,FH,mirrorTarget,reflectionSize})
-    makeRain()
   }
 })
 })();

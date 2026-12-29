@@ -1,169 +1,195 @@
 'use strict';
-window.createInteractiveGallery = function({photos, place, exhibits, kit, displaySizes, x0, z0, thick, width, run}) {
-  const name = 'Through the Frame';
-  const cut=600, top=790, ceiling=1080, start=x0+thick, far=width, span=run/2;
-  const pos=(u,y,d)=>[start+d,y,z0+u];
-  // Three faceted bays on each side of a forward-set centre wall. Its
-  // hanging belongs to the numbered catalogue, so never place it twice.
-  const centre=photos.filter(p=>p.row===4);
-  const front=centre[0]?.x ?? far-220, half=752, back=front+74;
-  const arrival={x:front-1340,z:z0,yaw:Math.PI/2};
-  const path = [[-1420,0],[-1680,740],[-1925,1670],[-1650,2530],[-half,back-start]];
-  path.push(...path.slice().reverse().map(([u,d])=>[-u,d]));
-  const planes=path.slice(1).map(([u1,d1],i)=>{
-    const [u,d]=path[i], length=Math.hypot(u1-u,d1-d);
-    return {d:(d+d1)/2,u:(u+u1)/2,length,n:[(u-u1)/length,0,(d1-d)/length]};
-  });
-  // Looking in from In Passing, negative u is to the visitor's left.
-  // Keep the six Index cards in order. The arrow tour also visits the arch.
-  const sequence = ['split-decision','around-the-bend','beyond-the-parapet',
-    'pantheon','spanish-steps','the-golden-path'];
-  const prints=sequence.map((key,i)=>{
-    const item=exhibits.find(e=>e.id===key);
-    const p=photos.find(f=>f.title===item.photo);
-    const plane=planes[i<3 ? i+1 : i+2], {d,u,n,length}=plane;
-    const [pw,ph] = displaySizes[p.id];
-    const frame=place(p.id+1,4,name,start+d-58*n[2]+n[0]*12,z0+u+58*n[0]+n[2]*12,n,
-      Math.min(length-274,620),ph>pw?475:412);
-    plane.frame=frame;
-    return frame;
-  });
-  const tour=[...prints.slice(0,3),...centre,...prints.slice(3)];
-  function contains(x,z,r=0){
-    return x>=start && planes.every(p=>(x-start-p.d)*p.n[0]+(z-z0-p.u)*p.n[2]>=r);
+// Through the Frame opens off In Passing. A projecting centre wall frames
+// the print in the doorway with a light well on either side.
+window.createInteractiveGallery = function({photos, kit, x0, z0, thick, run}) {
+  const name='Through the Frame', cut=600, top=790, ceiling=1400;
+  const start=x0+thick, halfSpan=run/2-300;
+  const tour=photos.filter(p=>p.row===4);
+  const front=tour[0].x, skin=front+12, lensX=(start+skin)/2;
+  const wall={x:skin+274,z:z0,rx:274,rz:760,height:1080};
+  const upright={inset:440,width:92};
+  const far=wall.x+wall.rx;
+  const arrival={x:Math.max(x0+80,front-1340),z:z0,yaw:Math.PI/2};
+  const outline=[[start,-cut],[start,-halfSpan],[far,-halfSpan],
+    [far,-wall.rz],[skin,-wall.rz],[skin,wall.rz],[far,wall.rz],
+    [far,halfSpan],[start,halfSpan],[start,cut]].map(([x,u])=>[x,z0+u]);
+  function clear(x,z,r) {
+    const u=Math.abs(z-z0);
+    if (u>=run/2+r || x<x0-r-16) return true;
+    if (x<=start+r+16) return u<=cut-r-12;
+    return u<=halfSpan-r && x<=far-r;
   }
-  function clear(x,z,r){
-    if (Math.abs(z-z0)>=span+r || x<x0-r-15) return true;
-    if (x<start+r+15 && Math.abs(z-z0)>cut-r-12) return false;
-    return x<start || contains(x,z,r+27);
-  }
-  const outline = path.map(([u,d])=>[start+d,z0+u]);
-  outline.splice(5,0,[front,z0-half],[front,z0+half]);
-  const projection={x:(front+far)/2,z:z0,rx:(far-front)/2,rz:half};
-  function build({face,flat,block,lamp,picture,letters,add,rt,scale,east,west,vert,eye,quad,oculus,triangle}){
-    const accent=kit.metal, glow=kit.cove, dark='#171b26';
-    const skin='#292634',mat=27;
-    const inside=kit.walk;
-    // A deep reveal with the same limestone, reveals and letter scale as the public halls.
+  function build({face,flat,block,picture,letters,add,rt,east,west,vert,displayTrim}){
+    const accent=kit.metal, inside=kit.walk;
+    // Two satin lips shelter one narrow run of tinted glass. Keep the
+    // reveal itself dark so the light wells carry the colour into the room.
+    function casing(offset,width,depth,tint){
+      const x=x0-depth/2, h=top+offset, u=cut+offset+width/2;
+      for(const s of [-1,1])
+        block([x,h/2,z0+s*u],width,h,depth,tint,26,0,west);
+      block([x,h+width/2,z0],2*(cut+offset+width),width,depth,tint,26,0,west);
+    }
+    casing(6,6,7,'#2c2229');
+    casing(0,6,11,'#503d40');
+    casing(12,16,12,'#624c46');
+    const glass='#61434e';
     for(const s of [-1,1]){
       const inward=[0,0,-s];
-      face([x0+thick/2,top/2,z0+s*(cut-0.5)],inward,thick,top,skin,mat);
-      face(pos(s*(cut+Math.abs(path[0][0]))/2,ceiling/2,0),east,Math.abs(path[0][0])-cut,ceiling,inside,1);
-      for(let i=0;i<15;i++){
-        const d=12+i*(thick-24)/14;
-        block([x0+d,top/2,z0+s*(cut-4)],15,top,10,i===0||i===14?accent:skin,i===0||i===14?27:mat,0,inward);
-      }
-      for(const d of [16,thick-16]){
-        face([x0+d,top/2,z0+s*(cut-10)],inward,5,top-16,glow,5);
-        flat([x0+d,top-10,z0],5,cut*2,false,glow,5);
-      }
-      block([x0-5,top/2,z0+s*(cut+16)],31,top,12,accent,27,0,west);
-      face([x0-13,top/2,z0+s*(cut+29)],west,3,top,glow,5);
+      face([x0+thick/2,top/2,z0+s*(cut-0.5)],inward,thick,top,'#342937',0,0,top);
+      face([x0-7.5,(top+6)/2,z0+s*(cut+9)],west,6,top+6,glass,44);
     }
-    flat([x0+thick/2,top,z0],thick,cut*2,false,dark,0);
-    block([x0-5,top+15,z0],2*cut+62,30,12,accent,27,0,west);
+    flat([x0+thick/2,top,z0],thick,cut*2,false,'#2d2430',0,0,top);
+    face([x0-7.5,top+9,z0],west,2*cut+24,6,glass,44);
     letters([x0-3,958,z0],west,1180,221,{gallerySign:true});
-    face(pos(0,(ceiling+top)/2,0),east,2*cut,ceiling-top,inside,1);
-    letters(pos(0,(ceiling+top)/2,2),east,692,185,{guideSign:true});
-    // Drum of the light well. Its small concentric rebates catch the reflected sky.
-    const ox=8160, radius=710;
+    // The outer walls share one quiet brass base and a concealed cove.
+    // The centre wall stops below the ceiling, leaving a band of light above it.
+    function plaster(c,n,w,h=ceiling,base=0){
+      const at=(y,t)=>add([c[0],y,c[2]],n,t);
+      face(at((h+base)/2,0),n,w,h-base,inside,1,0,-2);
+      if (!base) {
+        face(at(19,1),n,w,38,'#1b1720');
+        face(at(39,1.25),n,w,2.8,'#916e47',27);
+      }
+      if (h===ceiling) {
+        face(at(h-16,1),n,w,32,'#211b24');
+        face(at(h-33,1.25),n,w,2.4,'#e3b88e',5);
+      }
+    }
+    const mid=(start+far)/2, depth=far-start;
+    flat([mid,ceiling,z0],depth,2*halfSpan,false,'#473a44',41);
+    plaster([start,0,z0],east,2*cut,ceiling,top);
+    letters([start+2,top+163,z0],east,700,120,{destination:'In Passing',arrow:0});
+    plaster([far,0,z0],west,2*halfSpan);
+    const {x,rx,rz,height}=wall;
+    plaster([skin,0,z0],west,2*rz,height);
+    displayTrim({x,z:z0,n:west,width:2*rz,depth:2*rx,height,base:41,edge:23,cap:17,
+      finish:'#433548',bevel:'#81616c',joint:'#2a212e',againstWall:true});
+    for (const s of [-1,1]) {
+      const inward=[0,0,-s], side=z0+s*halfSpan;
+      plaster([start,0,z0+s*(cut+halfSpan)/2],east,halfSpan-cut);
+      plaster([mid,0,side],inward,depth);
+      plaster([x,0,z0+s*rz],[0,0,s],2*rx,height);
+      // Keep a strip of reeded glass visible past each edge of the centre wall.
+      const u=z0+s*(halfSpan-upright.inset);
+      face([far-2,ceiling/2,u],west,upright.width,ceiling-80,'#fff5ec',43);
+      for (const edge of [-1,1])
+        block([far-5,ceiling/2,u+edge*(upright.width/2+2)],4,ceiling-80,10,accent,27,0,west);
+    }
+
+    const p=tour[0], rim=add([p.x,p.y,p.z],west,20.35);
+    picture(p,p.id);
     for (const s of [-1,1]){
-      flat([ox+s*(radius+(1430-radius)/2),ceiling,z0],1430-radius+22,4004,false,inside,18);
-      flat([ox,ceiling,z0+s*(span+radius)/2],2*radius,span-radius,false,inside,18);
-    }
-    oculus(ox,z0,ceiling,radius,null);
-    const count=96;
-    function ring(y,r,h,color,type){
-      for(let k=0;k<count;k++){
-        const at=a=>[ox+Math.cos(a)*r,y,z0+Math.sin(a)*r];
-        const a=at(2*Math.PI*k/count), b=at(2*Math.PI*(k+1)/count);
-        quad(scale(add(a,b),.5),add(b,a,-1),[0,-h,0],color,type);
-      }
-    }
-    ring(1131,567,106,'#615052',18);
-    ring(1182,563,6,glow,5);
-    ring(1218,563,70,kit.plaster,18);
-    flat([ox,1250,z0],1150,1150,false,'#63687f',6);
-    // The brass section follows a semicircle above the opening and drops
-    // straight to the skirting. The inner lip catches the light from the ring.
-    const atFront=(u,y,depth=0)=>[front-depth,y,z0+u];
-    const height=ceiling/2, spring=379;
-    const moulding=[
-      [611,1,dark,27],[611,24,accent,27],[617,24,glow,5],[621,24,dark,27],
-      [627,24,dark,27],[627,11,'#976e43',27],[643,11,accent,27],[643,20,accent,27],
-      [646,20,dark,27],[646,1]
-    ];
-    const profile=(angle,y)=>moulding.map(([radius,d])=>
-      atFront(radius*Math.cos(angle),y+radius*Math.sin(angle),d));
-    let last=profile(0,0);
-    function sweep(next){
-      for(let j=0;j<moulding.length-1;j++){
-        const [,,c,m]=moulding[j];
-        triangle(last[j],last[j+1],next[j+1],c,m);
-        triangle(last[j],next[j+1],next[j],c,m);
-      }
-      last=next;
-    }
-    for(let i=0;i<=80;i++)sweep(profile(i*Math.PI/80,spring));
-    sweep(profile(Math.PI,0));
-    face(atFront(0,height),west,half*2,ceiling,'#213046',1,0,-1);
-    for(const s of [-1,1]){
-      const side=[0,0,s];
-      face(atFront(s*half,height,(front-back)/2),side,back-front,ceiling,skin,1);
-      for(let j=0;j<7;j++){
-        const u=s*(658+14*j);
-        block(atFront(u,height,9),9,ceiling,18,'#49372b',25,0,west);
-        face(atFront(u+s*4,height,18.3),west,1.4,ceiling,accent,27);
-      }
-      lamp(atFront(s*320,eye),west,320,ceiling);
-    }
-    block(atFront(0,8,6),1220,16,12,dark,0,0,west);
-    face(atFront(0,16,13),west,1220,2,accent,27);
-    block(atFront(0,ceiling-7,320),978,14,14,dark,12,0,west);
-    for(const p of centre) picture(p,p.id);
-    if(centre.length===1){
-      letters(atFront(0,774,3),west,894,200,{feature:centre[0]});
-    }
-    // Perimeter. Bronze edges, softly washed fields and deep-set framed prints.
-    for (const p of planes){
-      if(p===planes[4])continue; // Behind the projecting wall.
-      const {u,d,n,length,frame}=p, tangent=rt(n);
-      const at=(y,depth=0,t=0)=>add(add(pos(u,y,d),n,depth),tangent,t);
-      // Pass the frame's actual dimensions to the wall shader. The portrait's
-      // soft shadow follows the photograph if the hanging order changes.
-      const frameSize = frame ? Math.round(frame.width)*1024 + Math.round(frame.height) : 0;
-      face(at(ceiling/2),n,length+.3,ceiling,frame?inside:dark,1,0,frameSize);
-      for(const s of [-1,1]){
-        const y=s>0?ceiling-35:22;
-        block(at(y,6),length+2,s>0?70:44,12,dark,0,0,n);
-        face(at(s>0?ceiling-70:44,13),n,length,4,accent,27);
-        face(at(s>0?ceiling-76:48,13),n,length,s>0?3:1.6,glow,5);
-      }
-      if(!frame){
-        const num=27;
-        for (let j=0;j<num;j++){
-          const sw=length/num, offset=-length/2+(j+.5)*sw;
-          block(at(528,8,offset),sw*.71,954,16,skin,mat,0,n);
-          face(at(528,16.4,offset+sw*.345),n,1.75,954,accent,27);
-        }
-        continue;
-      }
-      // A small reveal between bays emphasizes the change of angle.
-      for (const s of [-1,1]){
-        const t=s*(length/2-20);
-        block(at(527,4,t),14,958,8,dark,0,0,n);
-        face(at(527,8.2,t),n,2,958,accent,27);
-      }
-      const center=[frame.x,eye,frame.z];
-      picture(frame,frame.id);
-      for (const s of [-1,1]){
-        const r=add(center,n,20.35);
-        face(add(r,vert,s*(frame.height/2-1.6)),n,frame.width,2.6,accent,27);
-        face(add(r,tangent,s*(frame.width/2-1.6)),n,2.6,frame.height,accent,27);
-      }
-      lamp(center,n,372,ceiling);
-      block(at(ceiling-7,384,-58),length*.62,14,14,dark,12,0,n);
+      face(add(rim,vert,s*(p.height/2-1.6)),west,p.width,2.6,accent,27);
+      face(add(rim,rt(west),s*(p.width/2-1.6)),west,2.6,p.height,accent,27);
     }
   }
-  return {name,x0,z0,cut,top,start,far,front,prints,tour,projection,arrival,contains,clear,outline,build};
+  return {name,x0,z0,cut,top,ceiling,lensX,start,far,halfSpan,wall,upright,front,tour,arrival,clear,outline,build};
+};
+
+// These stones use the same planes as the catalogue. A paired display
+// carries prints on both faces. In Human Geometry the two free backs face
+// into the room and carry the camera and lens at the same engraved scale.
+window.buildIslandDisplays = function({displays,displayDepth,room,face,quad,block,add,scale,rt,displayTrim}) {
+  const metal='#967449', shoe='#1d2125';
+  for (const d of displays) {
+    room(d.row);
+    const {x,z,n,length:w,paired,mount}=d, u=rt(n);
+    const engraving=mount==='camera'?57:mount==='cutaway'?54:0;
+    const depth=displayDepth,h=d.row===5?783:750;
+    const at=(a,y,b)=>add(add([x,y,z],n,b),u,a);
+    const shell=d.row===2?'#aec7c1':d.row===1?'#695359':'#493f49';
+    for (const s of [-1,1]) {
+      const normal=scale(n,s), side=scale(u,s), back=s<0&&!paired;
+      // A recessed bronze shoe and a slender cap bring each edge down to
+      // the floor. The silver artwork has its own matte blue ground.
+      const skin=face(at(0,(h+22)/2,s*depth/2),normal,w,h-22,
+        back?'#24323e':shell,back&&engraving?engraving:53,0,back?1:0);
+      skin.occludes=true;
+      face(at(s*w/2,(h+22)/2,0),side,depth,h-22,'#473832',53,0,2).occludes=true;
+      if(back && !engraving) {
+        // A return of fine ribs takes the raking light on the blind side.
+        // Keep the two-way faces completely free of ornament.
+        for(let i=-8;i<=8;i++) {
+          const a=i*w/20, rise=28+Math.abs(i)*6;
+          const length=h-70-rise;
+          face(at(a,43+length/2,-depth/2-.45),normal,3,length,metal,27);
+        }
+      }
+    }
+    displayTrim({x,z,n,width:w,depth,height:h,base:22});
+    block(at(0,11,0),w-26,22,depth-20,shoe,0,0,n);
+    quad(at(0,22,0),scale(u,w),scale(n,-depth),shoe,0);
+  }
+};
+
+// A long barrel vault connects the two exposures at dawn. The ribs turn
+// from warm brass to cool steel in the reflected light of the clerestory.
+window.buildMovingCity = function({city,depth,door,room,face,quad,flat,block,picture,photos,
+  east,west,north,south,scale,add,lamp}) {
+  room(5);
+  const {west:x0,east:x1,front:z0,back:z1,top,ceiling,doors,vaultDrop,slit,skirting,
+    casing,casingDepth,ribs,ribPitch}=city;
+  const w=x1-x0,l=z1-z0,X=(x0+x1)/2,Z=(z0+z1)/2, passage=z0-depth;
+  const stone='#554a4b', shadow='#1f242e', brass='#aa845d', bronze='#987249';
+  flat([X,0,Z],w,l,true,shadow,7);
+  function wall(c,n,width,h,color=stone,style=0){
+    const f=face(c,n,width,h,color,55,0,style);
+    f.occludes=true;
+    if(c[1]===h/2){
+      face(add([c[0],skirting/2,c[2]],n,1),n,width,skirting,shadow,55,0,2);
+      face(add([c[0],skirting+1,c[2]],n,1.25),n,width,2.5,brass,27,0,2);
+    }
+  }
+  wall([x0,ceiling/2,Z],east,l,ceiling,'#65483d');
+  wall([x1,ceiling/2,Z],west,l,ceiling,'#38475f');
+  wall([X,ceiling/2,z1],north,w,ceiling);
+  for (const [a,b] of [[x0,doors[0]-door],[doors[0]+door,doors[1]-door],[doors[1]+door,x1]]) {
+    wall([(a+b)/2,ceiling/2,z0],south,b-a,ceiling);
+  }
+  for (const x of doors) {
+    const z=(depth+z0)/2;
+    wall([x,(ceiling+top)/2,z0],south,door*2,ceiling-top);
+    flat([x,0,z],door*2,passage,true,shadow,7);
+    flat([x,top,z],door*2,passage,false,shadow,55,0,1);
+    // The light is recessed into the two reveals and the soffit.
+    for(const s of [-1,1]){
+      wall([x+s*door,top/2,z],scale(east,-s),passage,top,'#382d2d',1);
+      for(const [edge,n] of [[depth,north],[z0,south]]){
+        const trimZ=edge+n[2]*casingDepth/2;
+        block([x+s*(door+casing/2),top/2,trimZ],casing,top,casingDepth,bronze,27,0,n).param=1;
+      }
+    }
+    block([x,top+casing/2,z0+casingDepth/2],2*(door+casing),casing,casingDepth,bronze,27).param=1;
+  }
+
+  // One set of stations for the ribs, their inlays and the skylight bars.
+  const stations=Array.from({length:ribs},(_,i)=>doors[0]+i*ribPitch);
+  // Short chords keep the silhouette within a fraction of a scene unit
+  // of the curve used by the wall's contact shadow.
+  const crown=d=>ceiling-vaultDrop*(d/(l/2))**2, steps=24;
+  const d=j=>slit+(l/2-slit)*j/steps;
+  function arc(x,width,a,b,drop,color,type,detail=0) {
+    const ya=crown(a)-drop, yb=crown(b)-drop;
+    quad([x,(ya+yb)/2,Z+(a+b)/2],[width,0,0],[0,ya-yb,a-b],color,type,0,detail);
+  }
+  for(const s of [-1,1]){
+    face([X,ceiling+46,Z+s*slit],[0,0,-s],w,102,'#a68568',56,0,1);
+    block([X,ceiling-12,Z+s*(slit+4)],w,18,12,brass,27);
+    flat([X,ceiling-22,Z+s*(slit+7)],w,5,false,'#ffe1ae',5);
+    for(let i=0;i<steps;i++){
+      const a=s<0?-d(i+1):d(i),b=s<0?-d(i):d(i+1);
+      arc(X,w,a,b,0,'#39353d',56);
+      for(const x of stations){
+        arc(x,39,a,b,6,'#382c28',56,2);
+        arc(x,4,a,b,7,brass,27,2);
+      }
+    }
+  }
+  flat([X,ceiling+94,Z],w,slit*2,false,'#a4a2aa',56,0,3);
+  for(const s of [-1,1])face([X+s*w/2,ceiling+46,Z],scale(east,-s),slit*2,96,stone,56,0,1);
+  for(const x of stations)block([x,ceiling+12,Z],17,24,2*slit,brass,27);
+  for (const p of photos) if(p.row===5){
+    picture(p,p.id);
+    if(!p.mount)lamp([p.x,p.y,p.z],p.n,228,crown(l/2-228));
+  }
 };

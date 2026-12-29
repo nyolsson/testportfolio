@@ -1,0 +1,159 @@
+/* The walk controls and Help share one palette across all entrances. */
+:root {
+  --walk-text: #cbd0d4;
+  --walk-muted: #a7adb3;
+  --walk-accent: #b5c1cb;
+  --walk-focus: #a9bfd2;
+  --walk-pressed: #bfd1df;
+  --walk-panel: #2b2d30fa;
+  --walk-glass: #26292ce0;
+  --walk-line: 1px solid #b5c1cb40;
+}
+#info :is(summary,a):focus-visible{outline:2px solid var(--walk-focus);outline-offset:2px}
+#aboutTitle{color:#e2e0db;text-wrap:balance}
+/* The hint shares the dock. The buttons stay put when it disappears. */
+#orientationTip {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding-left:var(--inset);
+  border-bottom:1px solid #ffffff2e;
+  color:var(--walk-accent);
+  font:var(--type-meta)/1.3 var(--museum-type);
+}
+#orientationTip button {width:44px;height:44px;font-size:22px}
+body:has(#orientationTip) #title {margin-bottom:45px}
+@media (orientation:portrait) and (pointer:fine), (orientation:portrait) and (pointer:none) {
+  :root:has(#dock[data-orientation]) { --bar:48px }
+  #dock[data-orientation] {
+    transform:none;
+    min-width:0;
+    max-width:calc(100% - var(--left) - 8px);
+    --inset:14px;
+  }
+  #dock[data-orientation]:has(#glide) { width:364px }
+}
+#info .photoMeta{font-size:13px;line-height:1.55;color:var(--walk-muted)}
+#info .photoPlace{font-size:14px;font-weight:500;color:#9dbed6}
+#info .photoDate{color:#afb4bd}
+#info .photoTime{color:#c3cfda;white-space:nowrap}
+#info .capture{margin:20px 0;font-size:15px;line-height:1.5;color:#c0cad2}
+#info dt{margin-top:14px;font-size:13px;font-weight:650;letter-spacing:.085em}
+#info dd{margin:2px 0 0;font-size:16px;font-weight:400}
+#info details{border-top:1px solid #ffffff26;container-type:inline-size}
+#info,#title{overflow-wrap:anywhere}
+#dock .actions{flex-wrap:wrap}
+#info summary{cursor:pointer;padding:12px 0;font-size:14px;color:var(--walk-accent)}
+
+@media (min-width: 761px) and (min-height: 541px) {
+  #dock .actions button, #returnToMuseum { letter-spacing: .101em; }
+  /* Keep the extra Glide action on the same line as the other controls. */
+  .walk #dock:has(#glide) .actions :is(#home,#glide) { padding-inline: 2px; }
+  .walk #dock:has(#glide) .divide { margin-inline: 2px; }
+}
+
+@media (pointer: fine), (pointer: none) {
+  #dock {
+    width: 334px;
+    min-width: min(14em, (100% - var(--left) - 8px) / .783);
+    --inset: 16px;
+  }
+  #dock .actions { padding-inline: 9px; }
+  .walk #dock:has(#glide) .actions { padding-inline: 6px; gap: 0; }
+  .walk #dock:has(#glide) button { gap: 5px; }
+}
+
+/* The dock is also the source of the Controls guide in the photo dialog. */
+.walkLegend {
+  display: grid;
+  grid-template-columns: 1fr minmax(0,2fr);
+  align-items: center;
+  row-gap: 10px;
+  padding-block: 15px;
+  font: 12px/1.5 system-ui,sans-serif;
+}
+#instructions {
+  position: relative;
+  padding-block: 12px;
+  font-size: inherit;
+  line-height: 1.41;
+}
+#instructions::after {
+  content: "";
+  position: absolute;
+  inset: auto var(--inset) 0;
+  border-bottom: 1px solid #ffffff2e;
+}
+.walkLegend .keyCluster {
+  grid-row: 1 / 3;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  border-right: 1px solid #ffffff2e;
+}
+.walkLegend .keys {
+  display: grid;
+  grid-template-columns: repeat(3,max(21px,1.1em));
+  gap: 4px;
+}
+.walkLegend .keys kbd:first-child {
+  grid-column: 2;
+}
+.walkLegend .keys kbd:nth-child(2) {
+  grid-column: 1;
+}
+.walkLegend .bindings,.walkLegend .binding,.walkLegend .mouse {
+  display: flex;
+  align-items: center;
+}
+.walkLegend .bindings,.walkLegend .mouse {
+  grid-column: 2;
+  justify-content: center;
+  padding-inline: 10px;
+}
+.walkLegend .bindings {
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+.walkLegend .binding {
+  gap: 7px;
+}
+.walkLegend kbd {
+  border: 1px solid #ffffff4a;
+  border-radius: 5px;
+  padding: 0 6px;
+  font: 600 11px/max(19px,1.15em) system-ui,sans-serif;
+  background: #ffffff0e;
+  box-shadow: 0 1px #ffffff25;
+  text-align: center;
+}
+.walkLegend .keys kbd {
+  padding: 0;
+}
+.walkLegend .mouse {
+  gap: 10px;
+}
+.walkLegend .mouse svg{flex:none;width:22px;height:18px;stroke-width:1.3}
+.walkLegend kbd{transition:background .12s,color .12s}
+.walkLegend kbd.pressed{background:var(--walk-pressed);color:#14171c}
+
+#info #desktopHelp {
+  margin: 2px 0 16px;
+  border: 1px solid #ffffff2b;
+  border-radius: 13px;
+  background: #ffffff08;
+  color: var(--walk-text);
+}
+@media (max-width: 340px) {
+  #instructions .bindings { gap: 6px 12px; }
+  #instructions .mouse { gap: 6px; }
+}
+/* Stack the guide when enlarged text leaves too little room for two columns. */
+@container (max-width: 21em) {
+  #desktopHelp {grid-template-columns: 1fr; row-gap: 12px}
+  #desktopHelp .keyCluster, #desktopHelp .bindings, #desktopHelp .mouse {
+    grid-column: 1;
+    grid-row: auto;
+    border: 0;
+  }
+}

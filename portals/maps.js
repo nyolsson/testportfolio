@@ -49,31 +49,36 @@ window.WalkMaps = (() => {
     return canvas;
   }
 
-  // Do not compete with dragging, zooming or held movement keys.
-  const held = new Set(), pointers = new Set();
+  // Prefer pauses in actual input. A held button or walking into a wall
+  // must never strand the preview maps. Even continuous input gets one
+  // upload at a time, spaced out to keep the controls responsive.
   let quietAt = 0;
   const moving = () => { quietAt = performance.now() + 200; };
-  window.addEventListener('keydown', e => { held.add(e.code); moving(); }, true);
-  window.addEventListener('keyup', e => { held.delete(e.code); moving(); }, true);
-  window.addEventListener('pointerdown', e => { pointers.add(e.pointerId); moving(); }, true);
-  for (const type of ['pointerup', 'pointercancel']) {
-    window.addEventListener(type, e => { pointers.delete(e.pointerId); moving(); }, true);
-  }
-  window.addEventListener('blur', () => { held.clear(); pointers.clear(); });
+  window.addEventListener('keydown', moving, true);
+  window.addEventListener('pointermove', e => {
+    if (e.buttons || e.pointerType === 'touch') moving();
+  }, true);
   window.addEventListener('wheel', moving, {capture:true, passive:true});
   async function quietFrame() {
+    const deadline = performance.now() + 400;
     do {
       await new Promise(requestAnimationFrame);
-    } while (!ended && (held.size || pointers.size || performance.now() < quietAt));
+    } while (!ended && performance.now() < Math.min(quietAt, deadline));
   }
 
   // Keep material bindings and sampler settings. Three needs new GPU storage
   // when a texture changes size. Spread large uploads across distinct frames.
-  async function refine(textures, refresh, {sources, limit, width, print} = {}) {
-    if (!await prepared || ended) return;
-    await quietFrame();
+  async function refine(textures, refresh, {sources, limit, width, print, preloadMs} = {}) {
+    // During scene construction the cover hides uploads. If the pack is
+    // late, wait for input pauses again as soon as that window closes.
+    const until = preloadMs ? performance.now() + preloadMs : 0;
+    if (!preloadMs) {
+      if (!await prepared || ended) return;
+      await quietFrame();
+    }
     if (ended) return;
     const maps = sources || await fullPack();
+    if (ended || (preloadMs && !await prepared)) return;
     const queue = Object.entries(maps).filter(([key, src]) => textures[key] && src !== entry[key]);
     queue.sort(([a], [b]) => Number(b === 'print') - Number(a === 'print'));
     // Keep remote maps in flight together. For a local pack the bytes are
@@ -91,7 +96,7 @@ window.WalkMaps = (() => {
         continue;
       }
       try {
-        await quietFrame();
+        if (performance.now() >= until) await quietFrame();
         if (ended) return;
         const map = textures[key];
         const bitmap = fit(image, limit, width);
@@ -106,10 +111,13 @@ window.WalkMaps = (() => {
     }
   }
 
-  function detail(...args) {
-    setTimeout(() => {
-      refine(...args).catch(error => console.warn('Keeping entry textures', error));
-    }, 420);
+  function detail(textures, refresh, options) {
+    const run = () => refine(textures, refresh, options).catch(error => console.warn('Keeping entry textures', error));
+    if (options?.preloadMs) {
+      const timeout = new Promise(resolve => setTimeout(resolve,options.preloadMs));
+      return Promise.race([run(),timeout]);
+    }
+    setTimeout(run,420);
   }
-  return {first, fit, detail, showPrint};
+  return {first, fit, detail, showPrint, decode};
 })();

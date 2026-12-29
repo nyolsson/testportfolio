@@ -1,8 +1,34 @@
-/* Keep the bottom-left movement panels and their inherited fonts intact.
-   Override the component font shorthands without changing sizes or weights. */
-body :where(*):not(:where(#museum, #museum > footer, #stage,
-    #walkControls, #walkControls *, #dock, #dock *)) {
-  font-family: -apple-system,BlinkMacSystemFont,system-ui,"Helvetica Neue",Arial,sans-serif !important;
-  font-variant-caps: small-caps !important;
+/* Photowalk typography for the site, in-world signs and design mockups.
+   Match “Through the Frame” in the header, down to the smallest plaque.
+   Preserve the source text. Small caps give lowercase letters shorter
+   capital forms while keeping initials, acronyms and names distinct. */
+:root {
+  /* gallery/museum.js reads both values when it draws the sign atlas. */
+  --museum-type: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", Arial, sans-serif;
+  --museum-caps: small-caps;
+
+  /* Visitor interface. Keep the controls at their actual rendered size.
+     Wall lettering and display headings have their own optical sizes. */
+  --type-meta: .875rem;
+  --type-caption: .9375rem;
+  --type-action: 1rem;
+  --type-reading: 1.0625rem;
+  --type-title: 1.125rem;
+  --reading-leading: 1.5;
+}
+@media (max-width: 760px), (max-height: 540px) {
+  :root {
+    --type-caption: var(--type-meta);
+    --type-action: .9375rem;
+    --type-reading: 1rem;
+    --type-title: 1.0625rem;
+  }
+}
+
+/* Keep the same small caps in the museum, walks and controls even where
+   component font shorthands set individual sizes and weights. */
+body, body :where(*) {
+  font-family: var(--museum-type) !important;
+  font-variant-caps: var(--museum-caps) !important;
   text-transform: none !important;
 }

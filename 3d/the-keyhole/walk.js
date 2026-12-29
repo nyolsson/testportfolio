@@ -1,12 +1,13 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id), body=document.body, view=$('view');
+  const lifetime=new AbortController(), {signal}=lifetime;
   const T=THREE, camera=new T.PerspectiveCamera(44,1,.045,1050), tex={};
   const mobile=matchMedia('(pointer:coarse)').matches, keys=new Set(), info=$('info');
   const {min,max,sin,cos,hypot,exp,atan2}=Math, clamp=(x,a,b)=>min(b,max(a,x));
   const mix=(a,b,t)=>a+(b-a)*t;
-  let coast,renderer,ready=false,active=false,clean=false,dismissed=false;
-  let state,glide=null,goal=null,raf,last=0,seconds=0,dirty=1,quality=1,slow=0,fast=0,tipTimer,hintTimer;
+  let coast,renderer,ready=false,active=false,clean=false;
+  let state,glide=null,goal=null,raf,last=0,seconds=0,dirty=1,quality=1,slow=0,fast=0,hintTimer;
   let sink=0,tripod=false;
   // Fit the complete 31 mm photograph, including in a tall panel. The
   // registered screenshot crop is an optional camera, never the entry.
@@ -30,14 +31,11 @@
     dirty=2;slow=fast=0;
   }
   function size(){
-    if(!renderer)return;
+    if(!renderer||signal.aborted)return;
     const w=innerWidth,h=innerHeight;
     resolution();
     camera.aspect=w/h;
     if(framed&&state)state.zoom=frameZoom(camera.aspect);
-    clearTimeout(tipTimer);
-    $('orientation').hidden=dismissed||w>h||!active;
-    if(!$('orientation').hidden)tipTimer=setTimeout(()=>$('orientation').hidden=true,6500);
   }
   function frame(){
     const {x,d,yaw,pitch,zoom,lift}=state;
@@ -101,7 +99,6 @@
     cancel();clear();controls(false);active=false;
     if(info.open)info.close();
     body.classList.remove('walk','opening');
-    $('orientation').hidden=true;
     printWindow=fullFrame;
     if(coast)state=origin();
   }
@@ -196,7 +193,7 @@
     sink=coast.tracks.update(seconds,dt,state.d-coast.shore(state.x),MuseumVisit.motionEnabled);
     // Undo a temporary resolution drop after the GPU catches up. Count
     // rendered frames only, with separate thresholds to avoid oscillation.
-    // A new pixel budget never moves the lens or restarts the rotate tip.
+    // A new pixel budget never moves the lens.
     if(MuseumVisit.motionEnabled||dirty>0){
       slow=dt>.036?slow+1:max(0,slow-1);
       fast=dt<.022?fast+1:max(0,fast-4);
@@ -207,9 +204,9 @@
   }
   function help(){
     if(info.open){info.close();return}
-    if(!ready)return;
     clear();
-    const metres=hypot(state.x,state.d);
+    // The photograph and its controls are available before Explore creates the coast.
+    const metres=active?hypot(state.x,state.d):0;
     $('dist').textContent=metres<.1?'Camera position':metres.toFixed(1)+' m from the original viewpoint';
     info.showModal();
   }
@@ -224,7 +221,6 @@
   $('fs').onclick=full;$('glide').onclick=tour;$('home').onclick=home;
   $('enter').onclick=()=>enter();$('clean').onclick=()=>controls();
   $('help').onclick=$('close').onclick=help;$('cover').onclick=()=>controls();
-  $('dismiss').onclick=()=>{$('orientation').hidden=dismissed=true};
   info.onclick=e=>{if(e.target===info){
     const r=info.getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)info.close();
@@ -237,8 +233,10 @@
     state.zoom=clamp(state.zoom*exp(-px*.0012),min(.67,frameZoom(camera.aspect)),2.8);
   };
   window.addEventListener('keydown',e=>{
-    if(!ready||e.altKey||e.metaKey||e.ctrlKey||info.open)return;
+    if(e.altKey||e.metaKey||e.ctrlKey||info.open)return;
     const k=e.code;
+    if(k==='Slash'&&!e.repeat)return help();
+    if(!ready)return;
     if(/^(Key[WASDQE]|Arrow(Left|Right|Up|Down)|Page(Up|Down)|Shift(Left|Right))$/.test(k)){
       if(!active&&k.startsWith('Shift'))return;
       e.preventDefault();enter();cancel();keys.add(k);showKeys();return;
@@ -246,9 +244,13 @@
     if(e.repeat)return;
     if(k==='KeyG'&&active)tour();
     if(k==='KeyH')controls();
-    if(k==='KeyR')home();
+    if(k==='KeyR'&&active){
+      cancel();clear();
+      framed=false;
+      tripod=true; // Preserve the current height if a tour was interrupted.
+      state.pitch=0;state.zoom=1;
+    }
     if(k==='KeyF')full();
-    if(k==='Slash')help();
     if(k==='Escape'&&clean)controls(false);
     if(k==='Enter'&&!active&&e.target.tagName!=='BUTTON')enter();
   });
@@ -257,14 +259,11 @@
   window.addEventListener('blur',clear);
   document.addEventListener('fullscreenchange',()=>{body.classList.toggle('fullscreen',!!document.fullscreenElement);size()});
   async function load(){
+    if(signal.aborted)return;
     try{
-      // The full original is only needed by the camera control.
-      const original=document.createElement('script');
-      original.src='../../gallery/prints/66.js?v=2';
-      original.fetchPriority='low';
-      original.onload=()=>MuseumArt.url(65).then(WalkMaps.showPrint);
-      document.head.append(original);
+      if (MuseumVisit.embedded) MuseumVisit.showPrint({signal, priority:'low'});
       const images=await WalkMaps.first();
+      if(signal.aborted)return;
       renderer=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'high-performance'});
       const limit=min(mobile?2900:4300,renderer.capabilities.maxTextureSize);
       // The high-resolution original is reserved for the print control.
@@ -289,13 +288,16 @@
         if(key==='joint'||key==='spindrift')map.wrapS=map.wrapT=T.RepeatWrapping;
         map.needsUpdate=true;
       }
-      coast=await createCoast(renderer,camera,tex,mobile);
+      coast=await createCoast(renderer,camera,tex,mobile,()=>{dirty=2},signal);
+      if(signal.aborted){coast.dispose();return}
       await MuseumVisit.standby(()=>{framed=true;state=origin();size();frame()});
+      if(signal.aborted)return;
       ready=true;enter(true);
       body.classList.add('loaded');body.classList.remove('opening');
       raf=requestAnimationFrame(tick);
       WalkMaps.detail(tex,()=>{dirty=2},{limit});
     }catch(error){
+      if(signal.aborted)return;
       ready=false;
       if(MuseumVisit.embedded)throw error;
       console.error(error);home();
@@ -304,10 +306,13 @@
     }
   }
   view.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;home()});
-  view.addEventListener('webglcontextrestored',()=>{ready=!!coast;if(ready)enter()});
+  view.addEventListener('webglcontextrestored',()=>{ready=!!coast&&!signal.aborted;if(ready)enter()});
   MuseumVisit.connect(load);
   window.addEventListener('pagehide',e=>{
-    if(e.persisted)return;
+    if(e.persisted||signal.aborted)return;
+    ready=active=false;
+    lifetime.abort();
+    clearTimeout(hintTimer);
     cancelAnimationFrame(raf);coast?.dispose();
     Object.values(tex).forEach(map=>map.dispose());renderer?.dispose();
   });

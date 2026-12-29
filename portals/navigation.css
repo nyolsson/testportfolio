@@ -26,7 +26,7 @@
   margin-block: 16px;
   font: 400 14px/1.38 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   letter-spacing: -.01em;
-  color: #d7d6d3;
+  color: #a7adb3;
   text-wrap: pretty;
 }
 .gestures > div { flex: 1; }
@@ -34,7 +34,7 @@
 .gestures > div:has(+ div) { padding-right: 16px; }
 .gestures strong {
   display: block;
-  color: #faf9f6;
+  color: #cbd0d4;
   font-size: 17px;
   letter-spacing: -.025em;
   margin: 5px 0 3px;
@@ -44,7 +44,7 @@
   width: 96px;
   height: 56px;
   margin: 0 auto 8px;
-  color: #f0c789;
+  color: #b5c1cb;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;

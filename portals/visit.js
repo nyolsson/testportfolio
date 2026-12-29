@@ -1,18 +1,20 @@
 'use strict';
-// The gallery owns one child at a time. Scripts can download on approach,
-// and a stopped visitor can warm one frame before starting the walk.
-window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, joystick, walkPercent }) {
+// Create a single walk frame only on explicit entry. Hover, focus and camera
+// movement must never load a document or consume a walk rate-limit slot.
+window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joystick, walkPercent }) {
   const museum = document.getElementById('museum');
   const stage = document.getElementById('crossing');
   const target = document.getElementById('destination');
   const curtain = document.getElementById('curtain');
   const waiting = document.getElementById('waiting');
   const status = document.getElementById('progress');
+  const direct = document.getElementById('directWalk');
   const cancel = document.getElementById('cancelWalk');
   const onDisk = location.protocol === 'file:';
   const base = new URL('./', document.baseURI);
   const preview = base.pathname.includes('/preview/') || base.pathname.startsWith('/phone/');
-  const url = entry => new URL('3d/' + entry.id + '/' + (onDisk || preview ? 'index.html' : ''), base).href;
+  const slug = entry => window.walkPaths?.[entry.id] || entry.id;
+  const url = entry => new URL('3d/' + slug(entry) + '/' + (onDisk || preview ? 'index.html' : ''), base).href;
   // Keep print requests relative to the gallery when the address bar shows a walk.
   if (!onDisk && !document.querySelector('base')) {
     const anchor = document.createElement('base');
@@ -20,17 +22,18 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     document.head.prepend(anchor);
   }
   let mode = 'gallery', item = null, child = null, ready = false;
-  let timer, deadline, prepareTimer, clickedAt, firstPaint;
+  let timer, transition, deadline, handshake, clickedAt, firstPaint;
   let progress = 0, lastFrame, crossing = false;
   let fade, settleFrame, blackAt, drawnAt;
-  // Opt out of all speculative scene work for a repeatable on-demand visit.
+  // Retain the existing timing diagnostic for on-demand visits.
   const onDemand = new URLSearchParams(location.search).get('preload') === 'off';
-  let preloaded = null, restoreButton = false;
+  let destination = null;
 
   function clearTimers() {
     clearTimeout(timer);
+    clearTimeout(transition);
     clearTimeout(deadline);
-    clearTimeout(prepareTimer);
+    clearTimeout(handshake);
     cancelAnimationFrame(settleFrame);
   }
 
@@ -41,39 +44,40 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
   }
 
   function unload() {
-    clearTimeout(prepareTimer);
     if (child) child.remove();
     child = null;
-    preloaded = null;
     ready = false;
   }
 
-  function warm(next) {
-    if (mode !== 'gallery' || preloaded === next || onDemand || navigator.connection?.saveData) return;
-    load(next);
-  }
-
   function load(next) {
-    if (preloaded === next) return;
-    unload();
     const frame = document.createElement('iframe');
     frame.title = next.p.title;
     frame.allowFullscreen = true;
     frame.tabIndex = -1;
     frame.inert = true;
     frame.src = url(next.entry) + '#museum';
-    preloaded = next;
+    // A blocked page can still fire load. A working walk marks its document
+    // synchronously in inside.js, before sending the asynchronous ready event.
+    let loadedDocument;
+    if (!onDisk) frame.onload = () => {
+      if (frame !== child || mode === 'leaving') return;
+      const doc = frame.contentDocument;
+      if (doc?.URL === 'about:blank') return;
+      // An embedded walk never navigates. Detach a replacement document
+      // instead of allowing an unexpected frame reload to repeat.
+      if ((loadedDocument && loadedDocument !== doc) ||
+          !doc?.documentElement.classList.contains('in-museum')) {
+        if (mode === 'inside') return leave();
+        return fail();
+      }
+      loadedDocument = doc;
+      // A blocked script can leave a valid shell without a ready message.
+      if (!ready) handshake = setTimeout(() => {
+        if (frame === child && !ready) fail();
+      }, 2500);
+    };
     child = frame;
     target.append(frame);
-  }
-
-  function prepare() {
-    if (!child || mode !== 'gallery' || navigator.connection?.saveData) return;
-    if (preloaded.button.hidden || !canPrepare()) {
-      prepareTimer = setTimeout(prepare, 240);
-      return;
-    }
-    child.contentWindow.postMessage({ museumVisit: 'prepare' }, onDisk ? '*' : location.origin);
   }
 
   function showStatus(message) {
@@ -85,9 +89,11 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
   function fail() {
     clearTimers();
     resetCurtain();
+    target.classList.remove('live');
     mode = 'error';
     crossing = false;
-    showStatus('Couldn’t open “' + item.p.title + '”. Check that the walk folder is available, then try again.');
+    direct.hidden = false;
+    showStatus('Couldn’t open “' + item.p.title + '”. Return to the museum and try again in a moment.');
     unload();
   }
 
@@ -95,18 +101,24 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     if (!ready || mode !== 'entering') return;
     if (!crossing) return beginWalk();
     if (progress < .54) return;
-    // Keep the ripple visible during network waits. A cold scene's WebGL
-    // setup and the switch from a prepared scene both happen under black.
+    clearTimeout(transition);
+    // Keep the ripple visible during network waits. WebGL setup starts
+    // once the curtain covers the gallery.
     mode = 'closing';
     curtain.style.opacity = '1';
     fade = curtain.animate([{ opacity: 0 }, { opacity: 1 }],
       { duration: 260, easing: 'ease-in-out' });
-    fade.onfinish = () => {
+    // WebKit may suspend animation callbacks. Never depend on a paint
+    // or an animation finish event to send the start message.
+    const finish = () => {
       if (mode !== 'closing') return;
+      clearTimeout(transition);
       blackAt = performance.now();
       crossing = false;
       beginWalk();
     };
+    fade.onfinish = finish;
+    transition = setTimeout(finish, 400);
   }
 
   function beginWalk() {
@@ -125,15 +137,22 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     // time to present it before lifting the curtain, even on a warm entry.
     mode = 'settling';
     let frames = 0;
+    function finishReveal() {
+      if (mode !== 'settling') return;
+      clearTimeout(transition);
+      cancelAnimationFrame(settleFrame);
+      resetCurtain();
+      fade = curtain.animate([{ opacity: 1 }, { opacity: 0 }],
+        { duration: 320, easing: 'ease-in-out' });
+      reveal();
+    }
+    transition = setTimeout(finishReveal, 350);
     function settle(now) {
       if (++frames < 2 || now - blackAt < 90) {
         settleFrame = requestAnimationFrame(settle);
         return;
       }
-      resetCurtain();
-      fade = curtain.animate([{ opacity: 1 }, { opacity: 0 }],
-        { duration: 320, easing: 'ease-in-out' });
-      reveal();
+      finishReveal();
     }
     settleFrame = requestAnimationFrame(settle);
   }
@@ -167,21 +186,36 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     return true;
   }
 
-  function start(next, keyboard) {
+  function start(next) {
     if (mode !== 'gallery') return;
     clickedAt = performance.now();
     firstPaint = blackAt = null;
     stop();
     item = next;
-    restoreButton = keyboard;
-    clearTimeout(prepareTimer);
+    destination = next;
     mode = 'entering';
     museum.inert = true;
     stage.hidden = false;
     progress = 0;
     lastFrame = clickedAt;
     crossing = motionEnabled() && !!curtain.animate;
-    if (crossing) redraw();
+    direct.href = url(next.entry);
+    direct.hidden = true;
+    if (onDisk && next.entry.id === 'pantheon') {
+      crossing = false;
+      mode = 'error';
+      direct.hidden = false;
+      showStatus('Pantheon at Dawn is available online. You can still view the photograph here.');
+      return;
+    }
+    if (crossing) {
+      redraw();
+      transition = setTimeout(() => {
+        if (mode !== 'entering') return;
+        progress = Math.max(progress, .54);
+        launch();
+      }, 650);
+    }
     if (onDemand) {
       const click = clickedAt;
       requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -190,11 +224,12 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     }
     load(next);
     // Keep a way back if an asset fails to arrive.
-    deadline = setTimeout(fail, 45000);
+    deadline = setTimeout(fail, 20000);
     timer = setTimeout(() => {
-      status.textContent = '';
+      direct.hidden = false;
+      status.textContent = 'Opening “' + item.p.title + '”…';
       waiting.hidden = false;
-    }, 4000);
+    }, 1500);
     launch();
   }
 
@@ -210,6 +245,20 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     if (!wasLive) resetCurtain();
     if (child) child.inert = true;
     crossing = false;
+    // Keep the entry URL and history intact until popstate. Repaint the
+    // destination underneath the live frame before the crossfade begins.
+    if (wasLive && destination !== item) {
+      // A standalone walk can leave a museum bookmark at the original wall.
+      // Retarget that bookmark after Back without adding a history entry.
+      if (fromHistory && !onDisk && !preview && (location.hash === '#walk=' + item.entry.id || location.hash === '#walk=' + slug(item.entry))) {
+        const wall = new URL(location.href);
+        wall.hash = 'walk=' + slug(destination.entry);
+        history.replaceState(history.state, '', wall.href);
+      }
+      progress = 0;
+      item = destination;
+      land(item.p);
+    }
     target.classList.remove('live');
     waiting.hidden = true;
     const finish = () => {
@@ -219,9 +268,8 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
       mode = 'gallery';
       stage.hidden = true;
       museum.inert = false;
-      const focus = restoreButton && !item.button.hidden ? item.button : document.getElementById('view');
-      focus.focus({ preventScroll: true });
-      item = null;
+      document.getElementById('view').focus({ preventScroll: true });
+      item = destination = null;
       redraw();
     };
     if (wasLive && motionEnabled()) setTimeout(finish, 360);
@@ -247,23 +295,25 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     if (!child || e.source !== child.contentWindow || (!onDisk && e.origin !== location.origin)) return;
     const message = e.data?.museumVisit;
     if (message === 'ready') {
+      clearTimeout(handshake);
       ready = true;
-      if (mode === 'gallery') prepareTimer = setTimeout(prepare, 220);
-      else launch();
+      launch();
     } else if (message === 'live' && mode === 'starting') {
       clearTimers();
       waiting.hidden = true;
       showWalk();
-    } else if (message === 'failed' && mode === 'gallery') {
-      unload();
+
     } else if (message === 'failed' && ['entering','closing','starting'].includes(mode)) {
       fail();
+    } else if (message === 'arrive' && mode === 'inside') {
+      if (e.data.id === item.entry.id) destination = item;
+      else if (item.partner && e.data.id === item.partner.entry.id) destination = item.partner;
     } else if (message === 'return' && mode === 'inside') {
       leave();
     }
   });
   return {
-    warm, start, url, advance,
+    start, url, advance,
     get active() { return mode !== 'gallery'; },
     get inside() { return mode === 'inside' && !child.contentDocument?.querySelector('dialog[open]'); },
     get print() { return item?.p.id; },
